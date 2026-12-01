@@ -1,33 +1,46 @@
 # Rex API
 
-Rex is a Rust framework that publishes your database tables as REST resources. Nothing happens
-unless you write it: Rex does not scan folders, derive names, inspect your code at runtime, or
-need macros in your code.
+**REST APIs you can read, review and trust.** Rex turns your database tables into REST
+endpoints in Rust, and every one of those endpoints is written out in code.
 
-> **Status:** early MVP. Rex can insert, list in pages, show, update and delete records on SQLite
-> and PostgreSQL. More features are planned.
+> ⚠️ **Rex is not production-ready.** It is an early MVP. See [Project status](#project-status)
+> before you build anything real on it.
 
-## What it looks like
+---
+
+Frameworks that do a lot for you also hide a lot from you. With hidden conventions, magic folders
+and runtime reflection, the code you read is not the code that runs. That hurts most at code
+review, and more so now that AI agents write much of the code.
+
+Rex does not hide anything. You declare what each endpoint does, and the Rust compiler and Rex's
+startup checks reject what does not make sense. Any route can tell you, step by step, what it
+does.
+
+## Five endpoints in fifteen lines
 
 ```rust
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
         .add(insert()
             .transaction()
-            .fillable([users::EMAIL, users::NAME])
-            .validate(Rules::new().field(users::EMAIL, [required(), email()]))
+            .fillable([users::EMAIL, users::NAME, users::AGE])
+            .validate(rules::user())
             .timestamps(users::CREATED_AT, users::UPDATED_AT)
             .before_insert_hook(hooks::users::email_must_be_unique)
             .after_commit_event(hooks::users::send_welcome_email))
         .add(paginate().per_page(PerPage { default: 10, min: 1, max: 100 }))
         .add(show())
-        .add(update().fillable([users::NAME]).touch(users::UPDATED_AT))
+        .add(update().fillable([users::NAME, users::AGE]).touch(users::UPDATED_AT))
         .add(delete())
 }
 ```
 
-The API contract lives in these declaration lines, and the business logic lives in ordinary
-async functions called hooks:
+This gives you `POST`, `GET` (paginated), `GET /{id}`, `PUT /{id}` and `DELETE /{id}` on
+`/api/v1/users`. Each endpoint has mass-assignment protection, validation, type-checked input,
+timestamps and a transaction. The welcome email goes out only after the row is committed.
+
+The declaration describes the API, and hooks hold the business rules. A hook is a plain async
+function:
 
 ```rust
 pub async fn email_must_be_unique(ctx: BeforeInsert) -> HookResult<BeforeInsert> {
@@ -40,46 +53,86 @@ pub async fn email_must_be_unique(ctx: BeforeInsert) -> HookResult<BeforeInsert>
 }
 ```
 
-`rex schema pull` generates the `users::TABLE`, `users::EMAIL`, … constants from your database.
-To see exactly what a route does, ask the app:
+## Ask any route what it does
 
 ```
 $ cargo run -- rex routes --explain "POST /api/v1/users"
+
+POST /api/v1/users  v1 · users · insert → rex::handlers::insert
+  table        users (pk: id, bigint)
+  transaction  yes
+  steps
      1  transaction.open
-     2  form.fillable           email, name
-     3  form.validate           email: required, email · column types
-     ...
+     2  form.fillable           email, name, age
+     3  form.validate           name: required, min(2), max(50) · age: integer, between(13, 130) · email: required, email, max(255) · column types
+     4  form.timestamps         created_at, updated_at
+     5  ▸ before_insert golden::v1::hooks::users::normalize_email
+     6  ▸ before_insert golden::v1::hooks::users::email_must_be_unique
+     7  action.insert           INSERT .. RETURNING *
+     8  transaction.commit
+     9  ▸ after_commit event golden::v1::hooks::users::send_welcome_email
 ```
 
-## Highlights
+This output is not hand-written documentation that can go stale. A test in Rex checks, on every
+endpoint type, that the steps it prints are exactly the steps a real request runs.
 
-- **Checked by the compiler:**
-  - A misspelled column does not compile.
+## Why Rex
+
+- **Explicit.**
+  - A route exists only if a line of your code adds it.
+  - Table names are never pluralized or re-cased.
+  - Query features stay closed until you open them.
+- **Mistakes fail early.**
+  - A typo in a column name does not compile.
   - Neither does a hook attached to the wrong step, nor a service missing from your app state.
-- **Checked at startup:** `App::build()` lists every configuration error at once, before the
-  server starts.
-- **Safe by default:**
-  - Every client value is converted to its column's type before any SQL runs.
-  - SQL text comes only from the generated schema constants.
-  - A panic returns a 500, rolls the transaction back, and the server keeps running.
-- **Explicit side effects:**
+  - Configuration mistakes stop the app at startup and are all listed at once.
+- **Your data stays correct.**
+  - Each client value is converted to its column's type before any SQL runs.
+  - SQL is built only from generated schema constants.
+  - A panic returns a 500 and rolls the transaction back.
+  - Rex returns an error instead of guessing, for example when the database no longer matches
+    the generated schema.
+- **Side effects are honest.**
   - Hooks are awaited and can stop the request.
-  - Events start in the background and don't wait.
-  - `after_commit_event` runs only after a successful commit, so a welcome email is never sent
-    for a rolled-back signup.
+  - Events run alongside the request.
+  - `after_commit_event` runs only after a successful commit.
+- **Made for AI-assisted teams.**
+  - Every feature has one way to be written.
+  - [`LLM.md`](LLM.md) gives coding agents the whole API, and lists what does not exist so they
+    do not invent it.
+- **No macros in your code.** Plain Rust functions and values. The only generated code is your
+  schema, from `rex schema pull`, and it is committed and reviewable.
+
+## Project status
+
+Rex is **not ready for production**. In plain terms:
+
+- **Features are missing.**
+  - There is no authentication or middleware yet.
+  - There is no sorting, filtering, field selection, relations or soft delete yet.
+  - There are no OpenAPI docs yet.
+  - You get create, read, update, delete and pagination, and not much more.
+- **The API will change.** Names and signatures may break between versions with no migration path.
+- **It is not published** to crates.io, has no versioned releases, and has had no security audit or
+  performance benchmarks.
+- **It runs on SQLite and PostgreSQL only.** MySQL is planned.
+
+The core is tested: every integration test runs against both SQLite and PostgreSQL. Use Rex to
+explore, prototype and give feedback, but don't run anything important on it yet.
 
 ## Quick start
 
-You need Rust (stable) and Docker, which runs PostgreSQL for the tests.
+You need stable Rust and Docker; Docker runs PostgreSQL for the tests.
 
 ```bash
+git clone <this repo> && cd rex-api
 docker compose up -d                 # PostgreSQL on port 55432
-cargo test --workspace               # every integration test runs on SQLite and PostgreSQL
+cargo test --workspace               # runs every test on SQLite and PostgreSQL
 
-cd golden                            # the reference project
+cd golden                            # the reference project: a small blog API
 export DATABASE_URL=sqlite://golden.db
 cargo run -- migrate
-cargo run                            # http://localhost:3000 (set APP_PORT to change)
+cargo run                            # http://localhost:3000 (APP_PORT to change)
 ```
 
 ```bash
@@ -89,24 +142,30 @@ curl -X POST localhost:3000/api/v1/users \
 curl localhost:3000/api/v1/users
 ```
 
-If you have no Docker, run the SQLite tests only with `REX_SKIP_POSTGRES=1 cargo test --workspace`.
+No Docker? `REX_SKIP_POSTGRES=1 cargo test --workspace` runs the SQLite half.
 
-## Repository layout
+## How you work with Rex
 
-| Path                                           | What it is                                                            |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| [`crates/rex`](crates/rex)                     | The framework                                                         |
-| [`crates/rex-cli`](crates/rex-cli)             | The `rex` command: `schema pull`, `schema check`, `routes`            |
-| [`golden`](golden)                             | Reference project (users, posts). Copy patterns from here.            |
-| [`LLM.md`](LLM.md)                             | The usage guide, written for AI coding agents (useful for humans too) |
+1. Write a migration in plain SQL. Rex has no migration tool; use the one you like.
+2. Run `rex schema pull` to generate `src/schema/*.rs` from the database, then review the diff.
+3. Declare resources and endpoints, and put business rules in hooks.
+4. Run `cargo run -- rex routes --explain "<METHOD> <path>"` to check a route's flow.
+5. Run `rex schema check` in CI; it fails when the code and the database drift apart.
 
-## Workflow
+## Repository
 
-1. Write a migration (plain SQL; Rex has no migration tool).
-2. Run `rex schema pull` to regenerate `src/schema/*.rs`, then review the diff.
-3. Declare resources and endpoints, and write hooks for the business rules.
-4. Run `cargo run -- rex routes --explain "<METHOD> <path>"` to check what a route does.
-5. Run `rex schema check` in CI; it fails when the generated schema and the database differ.
+| Path | What it is |
+|---|---|
+| [`crates/rex`](crates/rex) | The framework |
+| [`crates/rex-cli`](crates/rex-cli) | The `rex` command: `schema pull`, `schema check`, `routes` |
+| [`golden`](golden) | The reference project. Copy patterns from here. |
+| [`LLM.md`](LLM.md) | The complete usage guide, written for AI coding agents and readable by humans |
+
+## Background
+
+Rex grows out of [Axe API](https://github.com/axe-api/axe-api), a Node.js framework by the same
+author. It keeps the core idea of turning a database schema into a REST API with very little code.
+It drops the magic: auto-discovery, naming conventions and implicit behavior.
 
 ## License
 
