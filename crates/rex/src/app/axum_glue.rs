@@ -1,0 +1,136 @@
+//! axum integration: route table → `axum::Router`, axum request → `Request`, `Response` → axum.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::body::Body as AxumBody;
+use axum::extract::Path;
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
+use axum::routing::{MethodFilter, MethodRouter};
+use serde_json::json;
+
+use super::built::Runtime;
+use super::route::Route;
+use super::wrapper::run_route;
+use crate::error::ApiError;
+use crate::http::{Body, Request, Response};
+use crate::trace;
+
+pub(crate) fn router<S: Send + Sync + 'static>(routes: &[Arc<Route<S>>], runtime: &Arc<Runtime<S>>) -> axum::Router {
+    // axum wants one MethodRouter per path.
+    let mut by_path: Vec<(String, MethodRouter)> = Vec::new();
+    for route in routes {
+        let Some(filter) = method_filter(&route.method) else {
+            tracing::error!(target: "rex", method = %route.method, "unsupported method; route skipped");
+            continue;
+        };
+        let handler = {
+            let (route, runtime) = (Arc::clone(route), Arc::clone(runtime));
+            move |params: Option<Path<HashMap<String, String>>>, request: axum::extract::Request| {
+                let (route, runtime) = (Arc::clone(&route), Arc::clone(&runtime));
+                async move { handle(&route, &runtime, params, request).await }
+            }
+        };
+        match by_path.iter_mut().find(|(path, _)| *path == route.path) {
+            Some((_, method_router)) => *method_router = std::mem::take(method_router).on(filter, handler),
+            None => by_path.push((route.path.clone(), MethodRouter::new().on(filter, handler))),
+        }
+    }
+    let mut router = axum::Router::new();
+    for (path, method_router) in by_path {
+        router = router.route(&path, method_router.fallback(method_not_allowed));
+    }
+    let router = router.fallback(not_found);
+    if runtime.config.powered_by_header { router.layer(axum::middleware::map_response(powered_by)) } else { router }
+}
+
+async fn powered_by(mut response: axum::response::Response) -> axum::response::Response {
+    response.headers_mut().insert("x-powered-by", HeaderValue::from_static("Rex API"));
+    response
+}
+
+async fn handle<S: Send + Sync + 'static>(
+    route: &Route<S>,
+    runtime: &Runtime<S>,
+    params: Option<Path<HashMap<String, String>>>,
+    request: axum::extract::Request,
+) -> axum::response::Response {
+    let config = &runtime.config;
+    let response = match to_request(params, request, config.request_body_limit).await {
+        Ok(req) => {
+            let (response, steps) = trace::record(run_route(route, runtime, req)).await;
+            if config.steps_header {
+                response.header("x-rex-steps", serde_json::Value::from(steps).to_string())
+            } else {
+                response
+            }
+        }
+        Err(error) => crate::error::Halt::from(error).into_response(),
+    };
+    to_axum(response)
+}
+
+async fn to_request(
+    params: Option<Path<HashMap<String, String>>>,
+    request: axum::extract::Request,
+    body_limit: usize,
+) -> Result<Request, ApiError> {
+    let (parts, body) = request.into_parts();
+    let bytes = axum::body::to_bytes(body, body_limit)
+        .await
+        .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "The request body is too large."))?;
+    let body = if bytes.iter().all(u8::is_ascii_whitespace) {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).map_err(|_| ApiError::bad_request("The request body is not valid JSON."))?
+    };
+    let mut req = Request::new(parts.method, parts.uri.path())
+        .with_query(parts.uri.query().unwrap_or(""))
+        .with_headers(parts.headers)
+        .with_body(body);
+    if let Some(Path(params)) = params {
+        req = req.with_params(params);
+    }
+    Ok(req)
+}
+
+fn to_axum(response: Response) -> axum::response::Response {
+    let (content_type, body) = match response.body {
+        Body::Json(value) => (Some("application/json"), AxumBody::from(value.to_string())),
+        Body::Text(text) => (Some("text/plain; charset=utf-8"), AxumBody::from(text)),
+        Body::Empty => (None, AxumBody::empty()),
+    };
+    let mut out = axum::response::Response::new(body);
+    *out.status_mut() = response.status;
+    if let Some(content_type) = content_type {
+        out.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    }
+    for (name, value) in response.headers {
+        match (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(&value)) {
+            (Ok(name), Ok(value)) => {
+                out.headers_mut().append(name, value);
+            }
+            _ => tracing::warn!(target: "rex", header = %name, "invalid response header dropped"),
+        }
+    }
+    out
+}
+
+fn method_filter(method: &Method) -> Option<MethodFilter> {
+    match *method {
+        Method::GET => Some(MethodFilter::GET),
+        Method::POST => Some(MethodFilter::POST),
+        Method::PUT => Some(MethodFilter::PUT),
+        Method::PATCH => Some(MethodFilter::PATCH),
+        Method::DELETE => Some(MethodFilter::DELETE),
+        _ => None,
+    }
+}
+
+async fn not_found() -> axum::response::Response {
+    to_axum(Response::json(StatusCode::NOT_FOUND, json!({ "error": "Resource not found" })))
+}
+
+async fn method_not_allowed() -> axum::response::Response {
+    to_axum(Response::json(StatusCode::METHOD_NOT_ALLOWED, json!({ "error": "Method not allowed" })))
+}

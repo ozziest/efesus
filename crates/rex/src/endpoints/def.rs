@@ -1,0 +1,63 @@
+use super::{Delete, Insert, Paginate, Show, Update};
+use crate::context::EndpointKind;
+
+/// Any endpoint, as stored in a `Resource`.
+pub enum EndpointDef<S> {
+    Insert(Insert<S>),
+    Paginate(Paginate<S>),
+    Show(Show<S>),
+    Update(Update<S>),
+    Delete(Delete<S>),
+}
+
+impl<S> EndpointDef<S> {
+    pub fn kind(&self) -> EndpointKind {
+        match self {
+            EndpointDef::Insert(_) => EndpointKind::Insert,
+            EndpointDef::Paginate(_) => EndpointKind::Paginate,
+            EndpointDef::Show(_) => EndpointKind::Show,
+            EndpointDef::Update(_) => EndpointKind::Update,
+            EndpointDef::Delete(_) => EndpointKind::Delete,
+        }
+    }
+
+    pub fn transaction(&self) -> bool {
+        match self {
+            EndpointDef::Insert(e) => e.common.transaction,
+            EndpointDef::Paginate(e) => e.common.transaction,
+            EndpointDef::Show(e) => e.common.transaction,
+            EndpointDef::Update(e) => e.common.transaction,
+            EndpointDef::Delete(e) => e.common.transaction,
+        }
+    }
+}
+
+impl<S> From<Insert<S>> for EndpointDef<S> {
+    fn from(e: Insert<S>) -> Self {
+        EndpointDef::Insert(e)
+    }
+}
+
+impl<S> From<Paginate<S>> for EndpointDef<S> {
+    fn from(e: Paginate<S>) -> Self {
+        EndpointDef::Paginate(e)
+    }
+}
+
+impl<S> From<Show<S>> for EndpointDef<S> {
+    fn from(e: Show<S>) -> Self {
+        EndpointDef::Show(e)
+    }
+}
+
+impl<S> From<Update<S>> for EndpointDef<S> {
+    fn from(e: Update<S>) -> Self {
+        EndpointDef::Update(e)
+    }
+}
+
+impl<S> From<Delete<S>> for EndpointDef<S> {
+    fn from(e: Delete<S>) -> Self {
+        EndpointDef::Delete(e)
+    }
+}

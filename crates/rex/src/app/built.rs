@@ -1,0 +1,72 @@
+use std::sync::Arc;
+
+use super::axum_glue;
+use super::cli;
+use super::config::AppConfig;
+use super::explain::{self, RouteInfo};
+use super::route::Route;
+use crate::db::Database;
+use crate::error::Error;
+
+/// What every request of a built app shares.
+pub(crate) struct Runtime<S> {
+    pub db: Database,
+    pub state: Arc<S>,
+    pub config: AppConfig,
+}
+
+/// A checked application. Serve it, print its routes, or test it.
+pub struct BuiltApp<S> {
+    routes: Vec<Arc<Route<S>>>,
+    runtime: Arc<Runtime<S>>,
+}
+
+impl<S: Send + Sync + 'static> BuiltApp<S> {
+    pub(crate) fn new(routes: Vec<Route<S>>, runtime: Runtime<S>) -> Self {
+        Self { routes: routes.into_iter().map(Arc::new).collect(), runtime: Arc::new(runtime) }
+    }
+
+    /// Every route with the steps it runs on success (what `rex routes --explain` prints).
+    pub fn routes(&self) -> Vec<RouteInfo> {
+        self.routes.iter().map(|r| explain::route_info(r)).collect()
+    }
+
+    /// The `--explain` text of one route, e.g. `explain("PUT", "/api/v1/users/{id}")`.
+    pub fn explain(&self, method: &str, path: &str) -> Option<String> {
+        self.routes().into_iter().find(|r| r.method == method && r.path == path).map(|r| r.explain())
+    }
+
+    /// The axum router (for embedding into a larger axum app, or for tests).
+    pub fn router(&self) -> axum::Router {
+        axum_glue::router(&self.routes, &self.runtime)
+    }
+
+    pub fn config(&self) -> &AppConfig {
+        &self.runtime.config
+    }
+
+    /// Listens on `host:port` and serves until the process stops.
+    pub async fn serve(self) -> Result<(), Error> {
+        let address = format!("{}:{}", self.runtime.config.host, self.runtime.config.port);
+        let listener = tokio::net::TcpListener::bind(&address).await?;
+        // Printed regardless of the log level, so a started server is always visible.
+        eprintln!("Rex API listens on http://{address}");
+        for route in self.routes() {
+            tracing::info!(target: "rex", "{} {}", route.method, route.path);
+        }
+        axum::serve(listener, self.router()).await?;
+        Ok(())
+    }
+
+    /// `cargo run -- rex routes [--explain "<METHOD> <path>"] [--json]` prints routes and exits;
+    /// any other invocation serves.
+    pub async fn run(self) -> Result<(), Error> {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().map(String::as_str) == Some("rex") {
+            let output = cli::run(&self.routes(), &args[1..]).map_err(Error::Config)?;
+            println!("{output}");
+            return Ok(());
+        }
+        self.serve().await
+    }
+}

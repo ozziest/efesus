@@ -1,0 +1,32 @@
+/// Application settings. A plain struct; change fields with struct update syntax:
+///
+/// ```
+/// let config = rex::AppConfig { port: 8080, ..rex::AppConfig::default() };
+/// ```
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    /// Prefix of every version path. `"api"` → `/api/v1/..`. May be empty.
+    pub prefix: String,
+    pub host: String,
+    pub port: u16,
+    /// Adds `x-powered-by: Rex API`.
+    pub powered_by_header: bool,
+    /// Maximum request body size in bytes (larger → 413).
+    pub request_body_limit: usize,
+    /// Development aid: adds an `x-rex-steps` header (JSON array of the steps that ran).
+    /// Keep it off in production.
+    pub steps_header: bool,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            prefix: "api".into(),
+            host: "localhost".into(),
+            port: 3000,
+            powered_by_header: true,
+            request_body_limit: 2 * 1024 * 1024,
+            steps_header: false,
+        }
+    }
+}

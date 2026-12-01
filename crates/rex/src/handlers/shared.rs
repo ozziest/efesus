@@ -1,0 +1,100 @@
+//! Small building blocks shared by the handlers.
+
+use serde_json::Value;
+
+use crate::context::EndpointInfo;
+use crate::db::Db;
+use crate::error::{ApiError, Halt};
+use crate::hooks::{Deferred, Detach, Slot};
+use crate::http::{Request, Response};
+use crate::query::SelectQuery;
+use crate::record::Record;
+use crate::schema::{ColumnType, Table};
+use crate::trace;
+use crate::value::{SqlValue, to_typed};
+
+/// What a handler returns to the wrapper: the response plus the commit events to start after a
+/// successful commit.
+pub struct Outcome {
+    pub response: Response,
+    pub after_commit: Option<Deferred>,
+}
+
+/// One line of `--explain`: the recorded label and a human-readable detail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    pub label: String,
+    pub detail: String,
+}
+
+impl Step {
+    pub fn new(label: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self { label: label.into(), detail: detail.into() }
+    }
+}
+
+/// Records a step label (see `trace`).
+pub(crate) fn step(label: &str) {
+    trace::step(label);
+}
+
+/// `--explain` lines for a slot's hooks and events.
+pub(crate) fn slot_steps<C: Detach>(slot: &Slot<C>) -> Vec<Step> {
+    slot.step_names().into_iter().map(|label| Step::new(label, "")).collect()
+}
+
+/// Query features that exist in the protocol but are not enabled on this endpoint (R5: closed
+/// by default). Using one is a 400 that names the parameter.
+const NOT_ENABLED: [&str; 5] = ["fields", "sort", "q", "with", "trashed"];
+
+pub(crate) fn reject_disabled_features(req: &Request) -> Result<(), Halt> {
+    match req.query_names().find(|name| NOT_ENABLED.contains(name)) {
+        Some(name) => Err(ApiError::bad_request(format!("The `{name}` parameter is not enabled on this endpoint.")).into()),
+        None => Ok(()),
+    }
+}
+
+/// Reads the item id from the path and checks it against the primary key type.
+/// `abc` for a numeric key → `400 { "error": "Unacceptable parameter: abc" }`.
+pub(crate) fn parse_id(req: &Request, endpoint: &EndpointInfo) -> Result<Value, Halt> {
+    let pk = endpoint.table.primary_key;
+    let raw = req
+        .param(endpoint.id_param)
+        .ok_or_else(|| Halt::internal(format!("route has no `{}` path parameter", endpoint.id_param)))?;
+    let unacceptable = || Halt::from(ApiError::bad_request(format!("Unacceptable parameter: {raw}")));
+    let value = match pk.ty {
+        ColumnType::Integer | ColumnType::BigInt => Value::from(raw.parse::<i64>().map_err(|_| unacceptable())?),
+        _ => Value::from(raw),
+    };
+    to_typed(pk, &value).map_err(|_| unacceptable())?;
+    Ok(value)
+}
+
+/// `SELECT .. FROM table WHERE pk = id`
+pub(crate) fn item_query(table: &'static Table, id: Value) -> Result<SelectQuery, Halt> {
+    let mut query = SelectQuery::new(table);
+    query.where_eq(table.primary_key, id)?;
+    Ok(query)
+}
+
+/// The first row of `query`, or `404 "The item is not found on <table>."`.
+pub(crate) async fn find(db: &Db, query: &SelectQuery) -> Result<Record, Halt> {
+    db.first(query)
+        .await?
+        .ok_or_else(|| ApiError::not_found(format!("The item is not found on {}.", query.table().name)).into())
+}
+
+/// The primary key of a loaded row, as a SQL value (for UPDATE/DELETE).
+pub(crate) fn pk_value(table: &Table, item: &Record) -> Result<SqlValue, Halt> {
+    let pk = table.primary_key;
+    let value = item.get(pk).ok_or_else(|| Halt::internal(format!("loaded row has no {}", pk.qualified())))?;
+    to_typed(pk, value).map_err(|e| Halt::internal(format!("primary key of loaded row is invalid: {}", e.message)))
+}
+
+pub(crate) fn columns_list(columns: &[crate::schema::Column]) -> String {
+    if columns.is_empty() {
+        "(none: empty form)".to_string()
+    } else {
+        columns.iter().map(|c| c.name).collect::<Vec<_>>().join(", ")
+    }
+}

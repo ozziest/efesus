@@ -1,0 +1,102 @@
+//! Build-time checks (`App::build()`). Each returns `BuildError`s; build reports all of them.
+
+use crate::endpoints::EndpointDef;
+use crate::error::BuildError;
+use crate::form::Form;
+use crate::schema::{Column, ColumnType, Table};
+
+/// REX-E001: version names must be non-empty and alphanumeric.
+pub(crate) fn version_name(name: &str) -> Option<BuildError> {
+    if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    Some(BuildError::new(
+        "REX-E001",
+        name,
+        format!("version name `{name}` is not alphanumeric."),
+        "use a name like `v1` or `beta`.",
+    ))
+}
+
+/// REX-E003: resource paths are one URL segment of `a-z A-Z 0-9 _ -`.
+pub(crate) fn resource_path(at: &str, path: &str) -> Option<BuildError> {
+    let ok = !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if ok {
+        return None;
+    }
+    Some(BuildError::new(
+        "REX-E003",
+        at,
+        format!("resource path `{path}` must be a single URL segment (letters, digits, `_`, `-`)."),
+        "write the segment without slashes or braces, e.g. `users`.",
+    ))
+}
+
+/// Column-level checks of one endpoint.
+pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    match endpoint {
+        EndpointDef::Insert(e) => {
+            form(at, table, &e.form, &mut errors);
+            if let Some((created, updated)) = e.timestamps {
+                timestamp_column(at, table, "timestamps", created, &mut errors);
+                timestamp_column(at, table, "timestamps", updated, &mut errors);
+            }
+        }
+        EndpointDef::Update(e) => {
+            form(at, table, &e.form, &mut errors);
+            if let Some(column) = e.touch {
+                timestamp_column(at, table, "touch", column, &mut errors);
+            }
+        }
+        EndpointDef::Paginate(_) | EndpointDef::Show(_) | EndpointDef::Delete(_) => {}
+    }
+    errors
+}
+
+fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
+    for column in form.fillable_columns() {
+        belongs(at, table, "fillable", *column, errors);
+    }
+    if form.fillable_columns().is_empty() {
+        tracing::warn!(target: "rex", at, "fillable is empty: this endpoint accepts no fields from the body");
+    }
+    let Some(rules) = form.rules() else { return };
+    for column in rules.columns() {
+        if !table.contains(&column) {
+            belongs(at, table, "validate", column, errors);
+        } else if !form.fillable_columns().contains(&column) {
+            errors.push(BuildError::new(
+                "REX-E011",
+                at,
+                format!("validate: a rule is set on {}, but it is not fillable, so the value would always be missing.", column.qualified()),
+                format!("add {} to .fillable([..]) or remove its rule.", column.name),
+            ));
+        }
+    }
+}
+
+/// REX-E010: the column must be one of the resource table's columns.
+fn belongs(at: &str, table: &Table, what: &str, column: Column, errors: &mut Vec<BuildError>) {
+    if !table.contains(&column) {
+        errors.push(BuildError::new(
+            "REX-E010",
+            at,
+            format!("{what}: {} does not belong to table {}.", column.qualified(), table.name),
+            format!("use a column of {} (crate::schema::{}::*).", table.name, table.name),
+        ));
+    }
+}
+
+/// REX-E016: timestamps/touch columns must be `Timestamp` columns.
+fn timestamp_column(at: &str, table: &Table, what: &str, column: Column, errors: &mut Vec<BuildError>) {
+    belongs(at, table, what, column, errors);
+    if table.contains(&column) && column.ty != ColumnType::Timestamp {
+        errors.push(BuildError::new(
+            "REX-E016",
+            at,
+            format!("{what}: {} is {}, not a timestamp.", column.qualified(), column.ty.label()),
+            "use a TIMESTAMPTZ (Postgres) / TIMESTAMP (SQLite) column.",
+        ));
+    }
+}

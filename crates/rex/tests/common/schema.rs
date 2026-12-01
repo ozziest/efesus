@@ -1,0 +1,51 @@
+//! A hand-written schema, as `rex schema pull` would generate it.
+#![allow(dead_code)]
+
+pub mod users {
+    use rex::schema::{Column, ColumnType, Table};
+
+    pub const TABLE: Table = Table::new("users", ID, &[ID, EMAIL, NAME, AGE, CREATED_AT, UPDATED_AT]);
+
+    pub const ID: Column = Column::new("users", "id", ColumnType::BigInt);
+    pub const EMAIL: Column = Column::new("users", "email", ColumnType::Varchar(255));
+    pub const NAME: Column = Column::new("users", "name", ColumnType::Varchar(50));
+    pub const AGE: Column = Column::new("users", "age", ColumnType::Integer).nullable();
+    pub const CREATED_AT: Column = Column::new("users", "created_at", ColumnType::Timestamp).nullable();
+    pub const UPDATED_AT: Column = Column::new("users", "updated_at", ColumnType::Timestamp).nullable();
+}
+
+pub mod posts {
+    use rex::schema::{Column, ColumnType, Table};
+
+    pub const TABLE: Table = Table::new("posts", ID, &[ID, TITLE]);
+
+    pub const ID: Column = Column::new("posts", "id", ColumnType::BigInt);
+    pub const TITLE: Column = Column::new("posts", "title", ColumnType::Text);
+}
+
+pub fn ddl(backend: &str) -> String {
+    match backend {
+        "postgres" => "
+            CREATE TABLE users (
+                id BIGSERIAL PRIMARY KEY,
+                email VARCHAR(255) NOT NULL,
+                name VARCHAR(50) NOT NULL,
+                age INT,
+                created_at TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ
+            );
+            CREATE TABLE posts (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL)"
+            .into(),
+        _ => "
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email VARCHAR(255) NOT NULL,
+                name VARCHAR(50) NOT NULL,
+                age INT,
+                created_at TIMESTAMP,
+                updated_at TIMESTAMP
+            );
+            CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)"
+            .into(),
+    }
+}

@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/rex"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.1"
+license = "MIT"
+
+[workspace.dependencies]
+rex = { path = "crates/rex" }
+axum = "0.8.9"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+dotenvy = "0.15.7"
+futures = "0.3.34"
+http-body-util = "0.1.5"
+matchit = "0.8.4"
+rust_decimal = "1.43.0"
+sea-query = { version = "1.0.2", features = ["thread-safe", "with-chrono", "with-uuid", "with-json", "with-rust_decimal", "backend-postgres", "backend-sqlite"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "chrono", "uuid", "json", "rust_decimal"] }
+tokio = { version = "1.54", features = ["full"] }
+tower = { version = "0.5.3", features = ["util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = "1.29.3"

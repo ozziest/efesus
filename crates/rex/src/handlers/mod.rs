@@ -1,0 +1,20 @@
+//! Built-in endpoint flows. Each endpoint type is one plain async function that reads top to
+//! bottom; there is no phase list. The canonical way to learn what an endpoint does is to read
+//! its function here.
+//!
+//! Next to each handler, `describe_*` lists the same steps for `rex routes --explain`. Rex's
+//! test suite checks that the recorded steps of a real request equal `describe_*`.
+
+mod delete;
+mod insert;
+mod paginate;
+mod shared;
+mod show;
+mod update;
+
+pub use delete::{delete, describe_delete};
+pub use insert::{describe_insert, insert};
+pub use paginate::{describe_paginate, paginate};
+pub use shared::{Outcome, Step};
+pub use show::{describe_show, show};
+pub use update::{describe_update, update};

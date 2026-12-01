@@ -1,0 +1,22 @@
+//! App assembly: `App` → `Version` → `Resource` → endpoints, then `build()` checks everything
+//! at once and produces a `BuiltApp` that can serve, print its routes or be tested.
+
+mod builder;
+mod axum_glue;
+mod built;
+mod checks;
+mod cli;
+mod config;
+mod conflicts;
+mod explain;
+mod resource;
+mod route;
+mod version;
+mod wrapper;
+
+pub use builder::App;
+pub use built::BuiltApp;
+pub use config::AppConfig;
+pub use explain::RouteInfo;
+pub use resource::Resource;
+pub use version::Version;

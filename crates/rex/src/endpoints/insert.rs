@@ -1,0 +1,85 @@
+use super::{Endpoint, EndpointCommon};
+use crate::context::{AfterInsert, BeforeInsert};
+use crate::form::Form;
+use crate::hooks::{Event, Hook, Slot};
+use crate::rules::Rules;
+use crate::schema::Column;
+
+/// `POST /{path}` → `201` + the created row. Flow: `rex::handlers::insert`.
+pub struct Insert<S> {
+    pub(crate) common: EndpointCommon<AfterInsert<S>>,
+    pub(crate) form: Form,
+    pub(crate) timestamps: Option<(Column, Column)>,
+    pub(crate) before_insert: Slot<BeforeInsert<S>>,
+    pub(crate) after_insert: Slot<AfterInsert<S>>,
+}
+
+/// Starts an insert endpoint.
+pub fn insert<S: Send + Sync + 'static>() -> Insert<S> {
+    Insert {
+        common: EndpointCommon::default(),
+        form: Form::new(),
+        timestamps: None,
+        before_insert: Slot::new("before_insert"),
+        after_insert: Slot::new("after_insert"),
+    }
+}
+
+impl<S: Send + Sync + 'static> Insert<S> {
+    /// Body keys the client may set (appends).
+    pub fn fillable(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
+        self.form = self.form.fillable(columns);
+        self
+    }
+
+    /// Validation rules (replaces).
+    pub fn validate(mut self, rules: Rules) -> Self {
+        self.form = self.form.validate(rules);
+        self
+    }
+
+    /// Fillable + rules from a reusable `Form` (replaces both).
+    pub fn form(mut self, form: Form) -> Self {
+        self.form = form;
+        self
+    }
+
+    /// Sets both columns to the current time before `before_insert`.
+    pub fn timestamps(mut self, created: Column, updated: Column) -> Self {
+        self.timestamps = Some((created, updated));
+        self
+    }
+
+    /// Awaited before the INSERT. `Err` stops the request.
+    pub fn before_insert_hook(mut self, hook: impl Hook<BeforeInsert<S>>) -> Self {
+        self.before_insert.push_hook(hook);
+        self
+    }
+
+    /// Started before the INSERT, not awaited. Runs even if the request is rolled back later.
+    pub fn before_insert_event(mut self, event: impl Event<BeforeInsert<S>>) -> Self {
+        self.before_insert.push_event(event);
+        self
+    }
+
+    /// Awaited after the INSERT (inside the transaction, if any). `Err` stops the request.
+    pub fn after_insert_hook(mut self, hook: impl Hook<AfterInsert<S>>) -> Self {
+        self.after_insert.push_hook(hook);
+        self
+    }
+
+    /// Started after the INSERT, not awaited. Runs even if the request is rolled back later;
+    /// use `after_commit_event` for mail, webhooks and other irreversible work.
+    pub fn after_insert_event(mut self, event: impl Event<AfterInsert<S>>) -> Self {
+        self.after_insert.push_event(event);
+        self
+    }
+}
+
+impl<S: Send + Sync + 'static> Endpoint for Insert<S> {
+    type Final = AfterInsert<S>;
+
+    fn common_mut(&mut self) -> &mut EndpointCommon<AfterInsert<S>> {
+        &mut self.common
+    }
+}

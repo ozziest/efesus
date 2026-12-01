@@ -1,0 +1,89 @@
+use std::sync::Arc;
+
+use super::built::{BuiltApp, Runtime};
+use super::checks;
+use super::config::AppConfig;
+use super::conflicts::find_conflicts;
+use super::route::{Route, base_path, method_of};
+use super::version::Version;
+use crate::context::EndpointInfo;
+use crate::db::Database;
+use crate::error::{BuildError, BuildErrors};
+
+/// The application. `S` is your `AppState` (use `()` if you have none).
+///
+/// ```ignore
+/// let app = App::new(config, db, AppState { .. })
+///     .version(v1::version())
+///     .build()?;            // all startup checks, all errors at once
+/// app.run().await
+/// ```
+pub struct App<S> {
+    config: AppConfig,
+    db: Database,
+    state: S,
+    versions: Vec<Version<S>>,
+}
+
+impl<S: Send + Sync + 'static> App<S> {
+    pub fn new(config: AppConfig, db: Database, state: S) -> Self {
+        Self { config, db, state, versions: Vec::new() }
+    }
+
+    pub fn version(mut self, version: Version<S>) -> Self {
+        self.versions.push(version);
+        self
+    }
+
+    /// Checks the whole configuration and builds the route table. Returns every problem at once.
+    pub fn build(self) -> Result<BuiltApp<S>, BuildErrors> {
+        let mut errors: Vec<BuildError> = Vec::new();
+        let mut routes: Vec<Route<S>> = Vec::new();
+        let mut names: Vec<&'static str> = Vec::new();
+
+        for version in self.versions {
+            errors.extend(checks::version_name(version.name));
+            if names.contains(&version.name) {
+                errors.push(BuildError::new(
+                    "REX-E002",
+                    version.name,
+                    format!("version `{}` is added twice.", version.name),
+                    "remove one of the `.version(..)` calls.",
+                ));
+            }
+            names.push(version.name);
+
+            for resource in version.resources {
+                let at = format!("{} · {}", version.name, resource.path);
+                errors.extend(checks::resource_path(&at, resource.path));
+                let base = base_path(&self.config.prefix, version.name, resource.path);
+                let id_param = resource.id_param.unwrap_or(resource.table.primary_key.name);
+
+                for endpoint in resource.endpoints {
+                    let kind = endpoint.kind();
+                    errors.extend(checks::endpoint(&format!("{at} · {}", kind.as_str()), resource.table, &endpoint));
+                    let (method, item) = method_of(kind);
+                    let path = if item { format!("{base}/{{{id_param}}}") } else { base.clone() };
+                    let info = EndpointInfo { version: version.name, resource: resource.path, kind, table: resource.table, id_param };
+                    routes.push(Route { method, path, info, endpoint });
+                }
+            }
+        }
+
+        let pairs: Vec<(String, String)> = routes.iter().map(|r| (r.method.to_string(), r.path.clone())).collect();
+        for problem in find_conflicts(&pairs) {
+            errors.push(BuildError::new(
+                "REX-E030",
+                "routes",
+                problem,
+                "remove the duplicate endpoint or change its resource path / id_param.",
+            ));
+        }
+
+        if !errors.is_empty() {
+            return Err(BuildErrors(errors));
+        }
+        let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config };
+        Ok(BuiltApp::new(routes, runtime))
+    }
+}

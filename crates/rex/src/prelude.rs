@@ -1,0 +1,17 @@
+//! `use rex::prelude::*;` brings what resource, hook and main files need.
+//!
+//! Context types (`BeforeInsert`, ...) are deliberately **not** here: projects alias them once
+//! with their `AppState` (`pub type BeforeInsert = rex::BeforeInsert<AppState>;`) and import the
+//! aliases, so there is no name clash.
+
+pub use crate::app::{App, AppConfig, Resource, Version};
+pub use crate::db::{Database, Db};
+pub use crate::endpoints::{Endpoint, delete, insert, paginate, show, update};
+pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
+pub use crate::form::Form;
+pub use crate::http::{Request, Response, StatusCode};
+pub use crate::query::{Order, PerPage, SelectQuery};
+pub use crate::record::Record;
+pub use crate::rules::Rules;
+pub use crate::schema::{Column, Table};
+pub use serde_json::{Value, json};

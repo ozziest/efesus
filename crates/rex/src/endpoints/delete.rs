@@ -1,0 +1,77 @@
+use super::{Endpoint, EndpointCommon};
+use crate::context::{AfterDelete, BeforeDelete, FoundItem, ItemQuery};
+use crate::hooks::{Event, Hook, Slot};
+
+/// `DELETE /{path}/{id}` → `204`. Flow: `rex::handlers::delete`. Deletes the row (hard delete).
+pub struct Delete<S> {
+    pub(crate) common: EndpointCommon<AfterDelete<S>>,
+    pub(crate) before_query: Slot<ItemQuery<S>>,
+    pub(crate) after_query: Slot<FoundItem<S>>,
+    pub(crate) before_delete: Slot<BeforeDelete<S>>,
+    pub(crate) after_delete: Slot<AfterDelete<S>>,
+}
+
+/// Starts a delete endpoint.
+pub fn delete<S: Send + Sync + 'static>() -> Delete<S> {
+    Delete {
+        common: EndpointCommon::default(),
+        before_query: Slot::new("before_query"),
+        after_query: Slot::new("after_query"),
+        before_delete: Slot::new("before_delete"),
+        after_delete: Slot::new("after_delete"),
+    }
+}
+
+impl<S: Send + Sync + 'static> Delete<S> {
+    /// Awaited before the item is looked up; can narrow `ctx.query`.
+    pub fn before_query_hook(mut self, hook: impl Hook<ItemQuery<S>>) -> Self {
+        self.before_query.push_hook(hook);
+        self
+    }
+
+    pub fn before_query_event(mut self, event: impl Event<ItemQuery<S>>) -> Self {
+        self.before_query.push_event(event);
+        self
+    }
+
+    pub fn after_query_hook(mut self, hook: impl Hook<FoundItem<S>>) -> Self {
+        self.after_query.push_hook(hook);
+        self
+    }
+
+    pub fn after_query_event(mut self, event: impl Event<FoundItem<S>>) -> Self {
+        self.after_query.push_event(event);
+        self
+    }
+
+    /// Awaited before the DELETE. `Err` stops the request.
+    pub fn before_delete_hook(mut self, hook: impl Hook<BeforeDelete<S>>) -> Self {
+        self.before_delete.push_hook(hook);
+        self
+    }
+
+    pub fn before_delete_event(mut self, event: impl Event<BeforeDelete<S>>) -> Self {
+        self.before_delete.push_event(event);
+        self
+    }
+
+    /// Awaited after the DELETE (inside the transaction, if any).
+    pub fn after_delete_hook(mut self, hook: impl Hook<AfterDelete<S>>) -> Self {
+        self.after_delete.push_hook(hook);
+        self
+    }
+
+    /// Runs even if the request is rolled back later; use `after_commit_event` for irreversible work.
+    pub fn after_delete_event(mut self, event: impl Event<AfterDelete<S>>) -> Self {
+        self.after_delete.push_event(event);
+        self
+    }
+}
+
+impl<S: Send + Sync + 'static> Endpoint for Delete<S> {
+    type Final = AfterDelete<S>;
+
+    fn common_mut(&mut self) -> &mut EndpointCommon<AfterDelete<S>> {
+        &mut self.common
+    }
+}
