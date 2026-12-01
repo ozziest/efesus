@@ -85,7 +85,7 @@ impl Page {
                 "perPage": self.per_page,
                 "currentPage": self.current_page,
                 "from": self.offset,
-                "to": self.offset + self.data.len() as u64,
+                "to": self.offset.saturating_add(u64::try_from(self.data.len()).unwrap_or(u64::MAX)),
             }
         })
     }

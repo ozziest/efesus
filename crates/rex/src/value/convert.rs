@@ -49,7 +49,7 @@ pub fn to_typed(column: Column, value: &Json) -> Result<Sea, TypeError> {
         ColumnType::Text => Sea::String(Some(value.as_str().ok_or_else(|| bad("a string"))?.to_string())),
         ColumnType::Varchar(max) => {
             let s = value.as_str().ok_or_else(|| bad("a string"))?;
-            if s.chars().count() > max as usize {
+            if s.chars().count() > usize::try_from(max).unwrap_or(usize::MAX) {
                 return Err(bad(&format!("at most {max} characters")));
             }
             Sea::String(Some(s.to_string()))

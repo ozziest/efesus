@@ -1,5 +1,7 @@
 //! Built-in rules. Messages follow validatorjs (English).
 
+use std::cmp::Ordering;
+
 use serde_json::Value;
 
 use super::Rule;
@@ -64,22 +66,20 @@ pub fn email() -> Rule {
 
 /// Strings: at least `n` characters. Numbers: at least `n`. Arrays: at least `n` items.
 pub fn min(n: i64) -> Rule {
-    Rule::new(format!("min({n})"), move |field, value, _| match size(value) {
-        Some(Size::Chars(len)) if (len as i128) < n as i128 => Err(format!("The {field} must be at least {n} characters.")),
-        Some(Size::Number(v)) if v < n as f64 => Err(format!("The {field} must be at least {n}.")),
-        Some(Size::Items(len)) if (len as i128) < n as i128 => Err(format!("The {field} must have at least {n} items.")),
+    Rule::new(format!("min({n})"), move |field, value, _| match measure(value, n) {
+        Some((Kind::Chars, Ordering::Less)) => Err(format!("The {field} must be at least {n} characters.")),
+        Some((Kind::Number, Ordering::Less)) => Err(format!("The {field} must be at least {n}.")),
+        Some((Kind::Items, Ordering::Less)) => Err(format!("The {field} must have at least {n} items.")),
         _ => Ok(()),
     })
 }
 
 /// Strings: at most `n` characters. Numbers: at most `n`. Arrays: at most `n` items.
 pub fn max(n: i64) -> Rule {
-    Rule::new(format!("max({n})"), move |field, value, _| match size(value) {
-        Some(Size::Chars(len)) if (len as i128) > n as i128 => {
-            Err(format!("The {field} may not be greater than {n} characters."))
-        }
-        Some(Size::Number(v)) if v > n as f64 => Err(format!("The {field} may not be greater than {n}.")),
-        Some(Size::Items(len)) if (len as i128) > n as i128 => Err(format!("The {field} may not have more than {n} items.")),
+    Rule::new(format!("max({n})"), move |field, value, _| match measure(value, n) {
+        Some((Kind::Chars, Ordering::Greater)) => Err(format!("The {field} may not be greater than {n} characters.")),
+        Some((Kind::Number, Ordering::Greater)) => Err(format!("The {field} may not be greater than {n}.")),
+        Some((Kind::Items, Ordering::Greater)) => Err(format!("The {field} may not have more than {n} items.")),
         _ => Ok(()),
     })
 }
@@ -87,12 +87,9 @@ pub fn max(n: i64) -> Rule {
 /// `min(low)` and `max(high)` together, with one message.
 pub fn between(low: i64, high: i64) -> Rule {
     Rule::new(format!("between({low}, {high})"), move |field, value, _| {
-        let inside = match size(value) {
-            Some(Size::Chars(len)) | Some(Size::Items(len)) => (low as i128..=high as i128).contains(&(len as i128)),
-            Some(Size::Number(v)) => v >= low as f64 && v <= high as f64,
-            None => true,
-        };
-        if inside { Ok(()) } else { Err(format!("The {field} field must be between {low} and {high}.")) }
+        let below = matches!(measure(value, low), Some((_, Ordering::Less)));
+        let above = matches!(measure(value, high), Some((_, Ordering::Greater)));
+        if below || above { Err(format!("The {field} field must be between {low} and {high}.")) } else { Ok(()) }
     })
 }
 
@@ -113,19 +110,46 @@ pub fn custom(
     Rule::new(name, move |_, value, record| check(value, record))
 }
 
-enum Size {
-    Chars(usize),
-    Number(f64),
-    Items(usize),
+enum Kind {
+    Chars,
+    Number,
+    Items,
 }
 
-fn size(value: &Value) -> Option<Size> {
+/// Compares the size of `value` with `bound` exactly (no lossy casts). `None` for other types.
+fn measure(value: &Value, bound: i64) -> Option<(Kind, Ordering)> {
+    let count = |len: usize| i128::try_from(len).unwrap_or(i128::MAX).cmp(&i128::from(bound));
     match value {
-        Value::String(s) => Some(Size::Chars(s.chars().count())),
-        Value::Number(n) => n.as_f64().map(Size::Number),
-        Value::Array(a) => Some(Size::Items(a.len())),
+        Value::String(s) => Some((Kind::Chars, count(s.chars().count()))),
+        Value::Array(a) => Some((Kind::Items, count(a.len()))),
+        Value::Number(n) => compare_number(n, bound).map(|o| (Kind::Number, o)),
         _ => None,
     }
+}
+
+/// Exact comparison of a JSON number with an integer, including floats and values above i64.
+fn compare_number(number: &serde_json::Number, bound: i64) -> Option<Ordering> {
+    if let Some(i) = number.as_i64() {
+        return Some(i.cmp(&bound));
+    }
+    if number.as_u64().is_some() {
+        return Some(Ordering::Greater); // larger than i64::MAX, so larger than any bound
+    }
+    let f = number.as_f64().filter(|f| f.is_finite())?;
+    let floor = f.floor();
+    // ±9.2e18 is inside the i64 range, so the conversion below is exact.
+    if floor < -9.2e18 {
+        return Some(Ordering::Less);
+    }
+    if floor > 9.2e18 {
+        return Some(Ordering::Greater);
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let whole = floor as i64;
+    Some(match whole.cmp(&bound) {
+        Ordering::Equal if f > floor => Ordering::Greater,
+        other => other,
+    })
 }
 
 #[cfg(test)]
@@ -177,6 +201,20 @@ mod tests {
         for bad in ["a@b", "@b.co", "a@@b.co", "a b@c.co", "a@b..co"] {
             assert_ne!(errors(&rules, Record::new().with(EMAIL, bad)), json!({}), "{bad}");
         }
+    }
+
+    #[test]
+    fn exact_number_bounds() {
+        let rules = Rules::new().field(AGE, [min(10), max(20)]);
+        for ok in [json!(10), json!(20), json!(10.0), json!(19.999)] {
+            assert_eq!(errors(&rules, Record::new().with(AGE, ok.clone())), json!({}), "{ok}");
+        }
+        for bad in [json!(9), json!(9.999), json!(20.001), json!(u64::MAX), json!(-1e300)] {
+            assert_ne!(errors(&rules, Record::new().with(AGE, bad.clone())), json!({}), "{bad}");
+        }
+        let huge = Rules::new().field(AGE, [max(i64::MAX)]);
+        assert_eq!(errors(&huge, Record::new().with(AGE, json!(i64::MAX))), json!({}));
+        assert_ne!(errors(&huge, Record::new().with(AGE, json!(u64::MAX))), json!({}));
     }
 
     #[test]
