@@ -11,7 +11,11 @@ pub struct Show<S> {
 
 /// Starts a show endpoint.
 pub fn show<S: Send + Sync + 'static>() -> Show<S> {
-    Show { common: EndpointCommon::default(), before_query: Slot::new("before_query"), after_query: Slot::new("after_query") }
+    Show {
+        common: EndpointCommon::default(),
+        before_query: Slot::new("before_query"),
+        after_query: Slot::new("after_query"),
+    }
 }
 
 impl<S: Send + Sync + 'static> Show<S> {

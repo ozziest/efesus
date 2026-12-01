@@ -9,17 +9,19 @@ use rex::rules::required;
 #[tokio::test]
 async fn reports_all_problems_at_once() {
     let users_resource = Resource::new("users", &users::TABLE)
-        .add(insert()
-            .fillable([users::EMAIL, posts::TITLE])                           // REX-E010
-            .validate(Rules::new().field(users::NAME, [required()]))          // REX-E011
-            .timestamps(users::NAME, users::UPDATED_AT))                      // REX-E016
-        .add(update().fillable([users::NAME]).touch(posts::TITLE))            // REX-E010
+        .add(
+            insert()
+                .fillable([users::EMAIL, posts::TITLE]) // REX-E010
+                .validate(Rules::new().field(users::NAME, [required()])) // REX-E011
+                .timestamps(users::NAME, users::UPDATED_AT),
+        ) // REX-E016
+        .add(update().fillable([users::NAME]).touch(posts::TITLE)) // REX-E010
         .add(show())
-        .add(show());                                                         // REX-E030
+        .add(show()); // REX-E030
     let result = App::new(AppConfig::default(), Database::lazy_for_tests(), ())
         .version(Version::new("v1").resource(users_resource))
-        .version(Version::new("v1"))                                          // REX-E002
-        .version(Version::new("v 2").resource(Resource::new("a/b", &posts::TABLE)))  // REX-E001, REX-E003
+        .version(Version::new("v1")) // REX-E002
+        .version(Version::new("v 2").resource(Resource::new("a/b", &posts::TABLE))) // REX-E001, REX-E003
         .build();
 
     let errors = result.err().expect("build must fail");

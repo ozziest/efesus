@@ -11,7 +11,8 @@ async fn generated_schema_matches_both_backends() {
         let found = rex_cli::introspect::read(&env.url, &["_sqlx_migrations".to_string()]).await.expect("introspect");
         assert!(found.problems.is_empty(), "{:?}", found.problems);
         for (name, content) in rex_cli::codegen::generate(&found.tables).expect("codegen") {
-            let committed = std::fs::read_to_string(format!("{}/src/schema/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_default();
+            let committed = std::fs::read_to_string(format!("{}/src/schema/{name}", env!("CARGO_MANIFEST_DIR")))
+                .unwrap_or_default();
             assert_eq!(committed, content, "[{}] src/schema/{name} is out of date: run `rex schema pull`", env.backend);
         }
     })

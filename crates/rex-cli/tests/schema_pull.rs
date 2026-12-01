@@ -49,7 +49,8 @@ async fn pg_url() -> Option<(String, sqlx::PgPool, String)> {
         eprintln!("!!! REX_SKIP_POSTGRES=1: Postgres tests are SKIPPED");
         return None;
     }
-    let base = std::env::var("REX_TEST_POSTGRES_URL").unwrap_or_else(|_| "postgres://rex:rex@localhost:55432/rex".into());
+    let base =
+        std::env::var("REX_TEST_POSTGRES_URL").unwrap_or_else(|_| "postgres://rex:rex@localhost:55432/rex".into());
     let admin = sqlx::PgPool::connect(&base).await.expect("Postgres is required (docker compose up -d)");
     let schema = format!("rex_cli_{}", uuid::Uuid::new_v4().simple());
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}; SET search_path TO {schema}; {PG_DDL}")))
@@ -91,12 +92,16 @@ async fn pull_writes_and_check_detects_drift() {
     let dir = tempfile::tempdir().expect("tmp");
     let url = sqlite_url(&dir).await;
     let config = dir.path().join("rex.toml");
-    std::fs::write(&config, format!("[database]\nurl = \"{url}\"\n[schema]\nout = \"gen\"\nexclude = [\"no_key\"]\n")).expect("toml");
+    std::fs::write(&config, format!("[database]\nurl = \"{url}\"\n[schema]\nout = \"gen\"\nexclude = [\"no_key\"]\n"))
+        .expect("toml");
     let args = ["--config", config.to_str().unwrap_or_default()];
 
     assert_eq!(commands::pull(&args).await, Ok(ExitCode::SUCCESS));
-    let mut written: Vec<String> =
-        std::fs::read_dir(dir.path().join("gen")).expect("gen").flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut written: Vec<String> = std::fs::read_dir(dir.path().join("gen"))
+        .expect("gen")
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     written.sort();
     assert_eq!(written, ["mod.rs", "tags.rs", "users.rs"]);
     assert_eq!(commands::check(&args).await, Ok(ExitCode::SUCCESS));
@@ -116,9 +121,16 @@ async fn unsupported_types_stop_the_pull() {
     let dir = tempfile::tempdir().expect("tmp");
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("t.db").display());
     let pool = sqlx::SqlitePool::connect(&url).await.expect("sqlite");
-    sqlx::raw_sql("CREATE TABLE prices (id INTEGER PRIMARY KEY, amount NUMERIC(10,2))").execute(&pool).await.expect("ddl");
+    sqlx::raw_sql("CREATE TABLE prices (id INTEGER PRIMARY KEY, amount NUMERIC(10,2))")
+        .execute(&pool)
+        .await
+        .expect("ddl");
     pool.close().await;
     let found = introspect::read(&url, &[]).await.expect("read");
     assert!(found.tables.is_empty());
-    assert!(found.problems[0].starts_with("prices.amount: `NUMERIC(10,2)` is not supported on SQLite"), "{:?}", found.problems);
+    assert!(
+        found.problems[0].starts_with("prices.amount: `NUMERIC(10,2)` is not supported on SQLite"),
+        "{:?}",
+        found.problems
+    );
 }

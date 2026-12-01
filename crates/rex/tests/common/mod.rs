@@ -29,8 +29,12 @@ impl TestDb {
     pub async fn exec(&self, sql: &str) {
         for statement in sql.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             let result = match &self.db {
-                Database::Sqlite(pool) => sqlx::raw_sql(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await.map(|_| ()),
-                Database::Postgres(pool) => sqlx::raw_sql(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await.map(|_| ()),
+                Database::Sqlite(pool) => {
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await.map(|_| ())
+                }
+                Database::Postgres(pool) => {
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await.map(|_| ())
+                }
             };
             if let Err(e) = result {
                 panic!("[{}] DDL failed: {e}\n{statement}", self.name);
@@ -42,7 +46,9 @@ impl TestDb {
         let sql = format!("SELECT COUNT(*) FROM {table}");
         match &self.db {
             Database::Sqlite(pool) => sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(pool).await.unwrap_or(-1),
-            Database::Postgres(pool) => sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(pool).await.unwrap_or(-1),
+            Database::Postgres(pool) => {
+                sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(pool).await.unwrap_or(-1)
+            }
         }
     }
 

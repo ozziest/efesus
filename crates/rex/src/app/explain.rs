@@ -65,7 +65,10 @@ impl RouteInfo {
 
     /// `GET /api/v1/users   v1 · users · paginate → rex::handlers::paginate`
     pub fn summary(&self) -> String {
-        format!("{} {}  {} · {} · {} → {}", self.method, self.path, self.version, self.resource, self.kind, self.handler)
+        format!(
+            "{} {}  {} · {} · {} → {}",
+            self.method, self.path, self.version, self.resource, self.kind, self.handler
+        )
     }
 
     /// The full `--explain` text.

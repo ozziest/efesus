@@ -11,15 +11,11 @@ pub fn user() -> Rules {
 
 /// Rules for the fields a user may change later (the email is fixed after sign-up).
 pub fn user_update() -> Rules {
-    Rules::new()
-        .field(users::NAME, [required(), min(2), max(50)])
-        .field(users::AGE, [integer(), between(13, 130)])
+    Rules::new().field(users::NAME, [required(), min(2), max(50)]).field(users::AGE, [integer(), between(13, 130)])
 }
 
 pub fn post() -> Rules {
-    Rules::new()
-        .field(posts::TITLE, [required(), min(3), max(200)])
-        .field(posts::BODY, [required()])
+    Rules::new().field(posts::TITLE, [required(), min(3), max(200)]).field(posts::BODY, [required()])
 }
 
 /// Creating a post also needs its author.

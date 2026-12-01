@@ -72,7 +72,10 @@ pub fn to_typed(column: Column, value: &Json) -> Result<Sea, TypeError> {
         }
         ColumnType::Json => Sea::Json(Some(Box::new(value.clone()))),
         ColumnType::Blob => {
-            return Err(TypeError { column, message: format!("The {}: binary data is not supported over JSON.", column.name) });
+            return Err(TypeError {
+                column,
+                message: format!("The {}: binary data is not supported over JSON.", column.name),
+            });
         }
     })
 }
@@ -111,7 +114,10 @@ mod tests {
         assert_eq!(msg(ColumnType::Integer, json!("5")), "The c must be an integer.");
         assert_eq!(msg(ColumnType::Integer, json!(1.5)), "The c must be an integer.");
         assert_eq!(msg(ColumnType::Integer, json!(3_000_000_000_i64)), "The c must be a 32-bit integer.");
-        assert_eq!(to_typed(col(ColumnType::BigInt), &json!(3_000_000_000_i64)).ok(), Some(Sea::BigInt(Some(3_000_000_000))));
+        assert_eq!(
+            to_typed(col(ColumnType::BigInt), &json!(3_000_000_000_i64)).ok(),
+            Some(Sea::BigInt(Some(3_000_000_000)))
+        );
     }
 
     #[test]

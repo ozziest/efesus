@@ -22,7 +22,8 @@ pub fn generate(tables: &[TableDef]) -> Result<Vec<(String, String)>, Vec<String
     }
     let mut mod_rs = format!("{HEADER}\n\n");
     for table in tables {
-        mod_rs.push_str(&format!("pub mod {};\n", module_name(&table.name)));
+        // `rustfmt::skip`: generated files keep their exact form, so `rex schema check` stays byte-exact.
+        mod_rs.push_str(&format!("#[rustfmt::skip]\npub mod {};\n", module_name(&table.name)));
     }
     files.push(("mod.rs".to_string(), mod_rs));
     files.sort_by(|a, b| a.0.cmp(&b.0));
@@ -31,7 +32,9 @@ pub fn generate(tables: &[TableDef]) -> Result<Vec<(String, String)>, Vec<String
 
 fn table_file(table: &TableDef) -> Result<String, Vec<String>> {
     let mut problems = Vec::new();
-    if !is_ident(&table.name, |c| c.is_ascii_lowercase() || c == '_') || ["self", "super", "crate", "Self"].contains(&table.name.as_str()) {
+    if !is_ident(&table.name, |c| c.is_ascii_lowercase() || c == '_')
+        || ["self", "super", "crate", "Self"].contains(&table.name.as_str())
+    {
         problems.push(format!(
             "{}: the table name must be lowercase `a-z 0-9 _` to become a Rust module. Rename the table or add it to [schema] exclude",
             table.name
@@ -43,7 +46,10 @@ fn table_file(table: &TableDef) -> Result<String, Vec<String>> {
         if !is_ident(&column.name, |c| c.is_ascii_alphabetic() || c == '_') {
             problems.push(format!("{}.{}: the column name must be `A-Z a-z 0-9 _`", table.name, column.name));
         } else if name == "TABLE" {
-            problems.push(format!("{}.{}: a column named `table` would clash with the TABLE const. Rename the column", table.name, column.name));
+            problems.push(format!(
+                "{}.{}: a column named `table` would clash with the TABLE const. Rename the column",
+                table.name, column.name
+            ));
         } else if consts.iter().any(|(n, _)| *n == name) {
             problems.push(format!("{}.{}: two columns map to the same const `{name}`", table.name, column.name));
         }
@@ -99,16 +105,22 @@ mod tests {
         TableDef {
             name: name.into(),
             primary_key: columns[0].0.into(),
-            columns: columns.iter().map(|(n, ty, nullable)| ColumnDef { name: (*n).into(), ty: *ty, nullable: *nullable }).collect(),
+            columns: columns
+                .iter()
+                .map(|(n, ty, nullable)| ColumnDef { name: (*n).into(), ty: *ty, nullable: *nullable })
+                .collect(),
         }
     }
 
     #[test]
     fn generates_consts() {
-        let files = generate(&[table("users", &[("id", ColumnType::BigInt, false), ("email", ColumnType::Varchar(255), true)])])
-            .unwrap_or_default();
+        let files = generate(&[table(
+            "users",
+            &[("id", ColumnType::BigInt, false), ("email", ColumnType::Varchar(255), true)],
+        )])
+        .unwrap_or_default();
         assert_eq!(files.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["mod.rs", "users.rs"]);
-        assert_eq!(files[0].1, format!("{HEADER}\n\npub mod users;\n"));
+        assert_eq!(files[0].1, format!("{HEADER}\n\n#[rustfmt::skip]\npub mod users;\n"));
         assert_eq!(
             files[1].1,
             format!(
@@ -122,10 +134,17 @@ mod tests {
     #[test]
     fn keywords_and_bad_names() {
         let files = generate(&[table("type", &[("id", ColumnType::BigInt, false)])]).unwrap_or_default();
-        assert!(files[0].1.contains("pub mod r#type;"));
+        assert!(files[0].1.contains("#[rustfmt::skip]\npub mod r#type;"));
         let problems = generate(&[
             table("Users", &[("id", ColumnType::BigInt, false)]),
-            table("t", &[("id", ColumnType::BigInt, false), ("table", ColumnType::Text, false), ("ID", ColumnType::Text, false)]),
+            table(
+                "t",
+                &[
+                    ("id", ColumnType::BigInt, false),
+                    ("table", ColumnType::Text, false),
+                    ("ID", ColumnType::Text, false),
+                ],
+            ),
         ])
         .err()
         .unwrap_or_default();

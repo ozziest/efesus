@@ -34,3 +34,29 @@ pub async fn refuse_if_user_has_posts(ctx: BeforeDelete) -> HookResult<BeforeDel
     }
     Ok(ctx)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use rex::prelude::*;
+    use rex::{EndpointInfo, EndpointKind};
+
+    use super::normalize_email;
+    use crate::app::{AppState, BeforeInsert};
+    use crate::mailer::Mailer;
+    use crate::schema::users;
+
+    // A hook is a plain async function: build a context, call it, check the result.
+    #[tokio::test]
+    async fn lowercases_the_email() -> Result<(), Halt> {
+        let state = AppState { mailer: Arc::new(Mailer::new()) };
+        let endpoint = EndpointInfo::test(&users::TABLE, EndpointKind::Insert);
+        let ctx = BeforeInsert::test(state, endpoint, Record::new().with(users::EMAIL, "Ada@Example.COM"));
+
+        let ctx = normalize_email(ctx).await?;
+
+        assert_eq!(ctx.form.require_str(users::EMAIL)?, "ada@example.com");
+        Ok(())
+    }
+}

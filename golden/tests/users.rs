@@ -53,12 +53,20 @@ async fn update_cannot_change_email_and_touches_updated_at() {
 #[tokio::test]
 async fn a_user_with_posts_cannot_be_deleted() {
     each_backend(|env| async move {
-        let user = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await.body["id"].as_i64().unwrap_or_default();
-        let post = env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Hello", "body": "First" })).await;
+        let user = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await.body["id"]
+            .as_i64()
+            .unwrap_or_default();
+        let post =
+            env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Hello", "body": "First" })).await;
         assert_eq!(post.status, 201, "{}", post.text);
 
         let r = env.client.delete(&format!("/api/v1/users/{user}")).await;
-        assert_eq!((r.status, r.body["error"].as_str()), (409, Some("The user still has 1 post(s).")), "[{}]", env.backend);
+        assert_eq!(
+            (r.status, r.body["error"].as_str()),
+            (409, Some("The user still has 1 post(s).")),
+            "[{}]",
+            env.backend
+        );
 
         let post_id = post.body["id"].as_i64().unwrap_or_default();
         assert_eq!(env.client.delete(&format!("/api/v1/posts/{post_id}")).await.status, 204);

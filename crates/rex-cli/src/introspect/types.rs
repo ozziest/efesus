@@ -14,11 +14,13 @@ pub fn sqlite_type(declared: &str) -> Result<ColumnType, String> {
         "REAL" | "DOUBLE" | "DOUBLE PRECISION" | "FLOAT" => ColumnType::Real,
         "BOOLEAN" | "BOOL" => ColumnType::Boolean,
         "TEXT" | "CLOB" => ColumnType::Text,
-        "VARCHAR" | "CHARACTER VARYING" | "NVARCHAR" | "VARYING CHARACTER" => match args.as_deref().map(str::parse::<u32>) {
-            Some(Ok(n)) => ColumnType::Varchar(n),
-            Some(Err(_)) => return Err(format!("cannot read the length of `{declared}`")),
-            None => ColumnType::Text,
-        },
+        "VARCHAR" | "CHARACTER VARYING" | "NVARCHAR" | "VARYING CHARACTER" => {
+            match args.as_deref().map(str::parse::<u32>) {
+                Some(Ok(n)) => ColumnType::Varchar(n),
+                Some(Err(_)) => return Err(format!("cannot read the length of `{declared}`")),
+                None => ColumnType::Text,
+            }
+        }
         "TIMESTAMP" | "TIMESTAMPTZ" | "DATETIME" => ColumnType::Timestamp,
         "UUID" => ColumnType::Uuid,
         "JSON" | "JSONB" => ColumnType::Json,
@@ -49,9 +51,11 @@ pub fn pg_type(udt: &str, max_length: Option<i32>) -> Result<ColumnType, String>
         },
         "timestamptz" => ColumnType::Timestamp,
         "timestamp" => {
-            return Err("`timestamp without time zone` is not supported: it has no zone, so its meaning depends on the \
+            return Err(
+                "`timestamp without time zone` is not supported: it has no zone, so its meaning depends on the \
                         server. Use TIMESTAMPTZ"
-                .to_string());
+                    .to_string(),
+            );
         }
         "uuid" => ColumnType::Uuid,
         "numeric" => ColumnType::Numeric,

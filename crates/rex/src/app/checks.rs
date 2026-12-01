@@ -69,7 +69,10 @@ fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
             errors.push(BuildError::new(
                 "REX-E011",
                 at,
-                format!("validate: a rule is set on {}, but it is not fillable, so the value would always be missing.", column.qualified()),
+                format!(
+                    "validate: a rule is set on {}, but it is not fillable, so the value would always be missing.",
+                    column.qualified()
+                ),
                 format!("add {} to .fillable([..]) or remove its rule.", column.name),
             ));
         }

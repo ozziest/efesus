@@ -4,7 +4,9 @@ use common::each_backend;
 use rex::serde_json::json;
 
 async fn author(env: &common::Env) -> i64 {
-    env.client.post("/api/v1/users", json!({ "email": "author@x.io", "name": "Author" })).await.body["id"].as_i64().unwrap_or_default()
+    env.client.post("/api/v1/users", json!({ "email": "author@x.io", "name": "Author" })).await.body["id"]
+        .as_i64()
+        .unwrap_or_default()
 }
 
 #[tokio::test]
@@ -14,7 +16,10 @@ async fn drafts_are_hidden_from_readers() {
         let draft = env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Draft", "body": "..." })).await;
         assert_eq!(draft.status, 201, "{}", draft.text);
         assert_eq!(draft.body["published"], false, "database default");
-        let live = env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Live", "body": "...", "published": true })).await;
+        let live = env
+            .client
+            .post("/api/v1/posts", json!({ "user_id": user, "title": "Live", "body": "...", "published": true }))
+            .await;
 
         let list = env.client.get("/api/v1/posts").await;
         assert_eq!(list.body["pagination"]["total"], 1, "[{}]", env.backend);
@@ -26,7 +31,10 @@ async fn drafts_are_hidden_from_readers() {
         let live_id = live.body["id"].as_i64().unwrap_or_default();
         assert_eq!(env.client.get(&format!("/api/v1/posts/{live_id}")).await.status, 200);
 
-        let published = env.client.put(&format!("/api/v1/posts/{draft_id}"), json!({ "title": "Draft", "body": "Done", "published": true })).await;
+        let published = env
+            .client
+            .put(&format!("/api/v1/posts/{draft_id}"), json!({ "title": "Draft", "body": "Done", "published": true }))
+            .await;
         assert_eq!(published.status, 200, "{}", published.text);
         assert_eq!(env.client.get("/api/v1/posts").await.body["pagination"]["total"], 2);
     })
@@ -37,10 +45,18 @@ async fn drafts_are_hidden_from_readers() {
 async fn the_author_must_exist() {
     each_backend(|env| async move {
         let r = env.client.post("/api/v1/posts", json!({ "user_id": 404, "title": "Hello", "body": "x" })).await;
-        assert_eq!((r.status, r.body["error"].as_str()), (400, Some("Invalid value: user_id = 404")), "[{}]", env.backend);
+        assert_eq!(
+            (r.status, r.body["error"].as_str()),
+            (400, Some("Invalid value: user_id = 404")),
+            "[{}]",
+            env.backend
+        );
         let r = env.client.post("/api/v1/posts", json!({ "user_id": "one", "title": "Hello", "body": "x" })).await;
         assert_eq!(r.body["errors"]["user_id"], json!(["The user_id must be an integer."]));
-        let r = env.client.post("/api/v1/posts", json!({ "user_id": 1, "title": "Hi", "body": "x", "published": "yes" })).await;
+        let r = env
+            .client
+            .post("/api/v1/posts", json!({ "user_id": 1, "title": "Hi", "body": "x", "published": "yes" }))
+            .await;
         assert_eq!(r.body["errors"]["published"], json!(["The published must be true or false."]));
         assert_eq!(r.body["errors"]["title"], json!(["The title must be at least 3 characters."]));
     })

@@ -13,7 +13,11 @@ use crate::schema::Table;
 
 impl Db {
     /// Runs a statement and decodes every row with `table`'s generated column types.
-    pub(crate) async fn fetch_rows<S: QueryStatementWriter>(&self, stmt: &S, table: &Table) -> Result<Vec<Record>, Halt> {
+    pub(crate) async fn fetch_rows<S: QueryStatementWriter>(
+        &self,
+        stmt: &S,
+        table: &Table,
+    ) -> Result<Vec<Record>, Halt> {
         let (sql, values) = self.render(stmt);
         tracing::trace!(target: "rex::sql", %sql);
         match &self.tx {

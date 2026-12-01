@@ -51,7 +51,8 @@ pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>) -> Vec<Ste
         Some(p) => format!("per_page {}..={} (default {})", p.min, p.max, p.default),
         None => "per_page fixed at 10".to_string(),
     };
-    let mut steps = vec![Step::new("query.parse", format!("page, {per_page}")), Step::new("query.base", "ORDER BY pk ASC")];
+    let mut steps =
+        vec![Step::new("query.parse", format!("page, {per_page}")), Step::new("query.base", "ORDER BY pk ASC")];
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.paginate", "COUNT(*) + LIMIT/OFFSET"));
     steps.extend(slot_steps(&cfg.after_query));

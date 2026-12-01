@@ -22,9 +22,12 @@ pub fn required() -> Rule {
 }
 
 pub fn string() -> Rule {
-    Rule::new("string", |field, value, _| {
-        if value.is_string() { Ok(()) } else { Err(format!("The {field} must be a string.")) }
-    })
+    Rule::new(
+        "string",
+        |field, value, _| {
+            if value.is_string() { Ok(()) } else { Err(format!("The {field} must be a string.")) }
+        },
+    )
 }
 
 pub fn integer() -> Rule {
@@ -34,9 +37,12 @@ pub fn integer() -> Rule {
 }
 
 pub fn numeric() -> Rule {
-    Rule::new("numeric", |field, value, _| {
-        if value.is_number() { Ok(()) } else { Err(format!("The {field} must be a number.")) }
-    })
+    Rule::new(
+        "numeric",
+        |field, value, _| {
+            if value.is_number() { Ok(()) } else { Err(format!("The {field} must be a number.")) }
+        },
+    )
 }
 
 pub fn boolean() -> Rule {
@@ -97,9 +103,12 @@ pub fn between(low: i64, high: i64) -> Rule {
 pub fn in_list<V: Into<Value>>(allowed: impl IntoIterator<Item = V>) -> Rule {
     let allowed: Vec<Value> = allowed.into_iter().map(Into::into).collect();
     let name = format!("in_list({})", allowed.iter().map(Value::to_string).collect::<Vec<_>>().join(", "));
-    Rule::new(name, move |field, value, _| {
-        if allowed.contains(value) { Ok(()) } else { Err(format!("The selected {field} is invalid.")) }
-    })
+    Rule::new(
+        name,
+        move |field, value, _| {
+            if allowed.contains(value) { Ok(()) } else { Err(format!("The selected {field} is invalid.")) }
+        },
+    )
 }
 
 /// A project-specific rule: `custom("slug", |value, _record| ...)`. Return `Err(message)`.
@@ -219,13 +228,21 @@ mod tests {
 
     #[test]
     fn in_list_and_custom() {
-        let rules = Rules::new()
-            .field(NAME, [in_list(["admin", "user"])])
-            .field(EMAIL, [custom("lowercase", |v, _| {
-                if v.as_str().is_some_and(|s| s == s.to_lowercase()) { Ok(()) } else { Err("The email must be lowercase.".into()) }
-            })]);
+        let rules = Rules::new().field(NAME, [in_list(["admin", "user"])]).field(
+            EMAIL,
+            [custom("lowercase", |v, _| {
+                if v.as_str().is_some_and(|s| s == s.to_lowercase()) {
+                    Ok(())
+                } else {
+                    Err("The email must be lowercase.".into())
+                }
+            })],
+        );
         let got = errors(&rules, Record::new().with(NAME, "root").with(EMAIL, "A@b.co"));
-        assert_eq!(got, json!({ "name": ["The selected name is invalid."], "email": ["The email must be lowercase."] }));
+        assert_eq!(
+            got,
+            json!({ "name": ["The selected name is invalid."], "email": ["The email must be lowercase."] })
+        );
         assert_eq!(rules.describe(), vec!["name: in_list(\"admin\", \"user\")", "email: lowercase"]);
     }
 }

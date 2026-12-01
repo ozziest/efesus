@@ -4,7 +4,8 @@ use sqlx::sqlite::SqlitePoolOptions;
 use super::{Introspection, assemble, sqlite_type};
 
 pub(crate) async fn read(url: &str) -> Result<Introspection, String> {
-    let pool = SqlitePoolOptions::new().max_connections(1).connect(url).await.map_err(|e| format!("cannot connect: {e}"))?;
+    let pool =
+        SqlitePoolOptions::new().max_connections(1).connect(url).await.map_err(|e| format!("cannot connect: {e}"))?;
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     )

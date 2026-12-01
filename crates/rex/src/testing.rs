@@ -60,7 +60,11 @@ impl TestClient {
 
     /// Sends raw bytes (for malformed-body tests).
     pub async fn send_raw(&self, method: Method, path: &str, body: impl Into<Body>) -> TestResponse {
-        let request = HttpRequest::builder().method(method).uri(path).header("content-type", "application/json").body(body.into());
+        let request = HttpRequest::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(body.into());
         match request {
             Ok(request) => self.call(request).await,
             Err(e) => failed(format!("invalid test request: {e}")),

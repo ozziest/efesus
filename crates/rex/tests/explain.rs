@@ -3,61 +3,110 @@
 
 mod common;
 
-use common::schema::{ddl, users};
 use common::each_backend;
+use common::schema::{ddl, users};
 use rex::prelude::*;
 use rex::rules::required;
 use rex::testing::TestClient;
-use rex::{AfterDelete, AfterInsert, AfterUpdate, BeforeDelete, BeforeInsert, BeforeUpdate, FoundItem, ItemQuery, ListQuery, PageResult, ShowQuery, ShowResult};
+use rex::{
+    AfterDelete, AfterInsert, AfterUpdate, BeforeDelete, BeforeInsert, BeforeUpdate, FoundItem, ItemQuery, ListQuery,
+    PageResult, ShowQuery, ShowResult,
+};
 use serde_json::json;
 
-async fn bi(ctx: BeforeInsert<()>) -> HookResult<BeforeInsert<()>> { Ok(ctx) }
-async fn ai(ctx: AfterInsert<()>) -> HookResult<AfterInsert<()>> { Ok(ctx) }
-async fn ai_event(_: AfterInsert<()>) -> TaskResult { Ok(()) }
-async fn lq(ctx: ListQuery<()>) -> HookResult<ListQuery<()>> { Ok(ctx) }
-async fn pr(ctx: PageResult<()>) -> HookResult<PageResult<()>> { Ok(ctx) }
-async fn pr_event(_: PageResult<()>) -> TaskResult { Ok(()) }
-async fn sq(ctx: ShowQuery<()>) -> HookResult<ShowQuery<()>> { Ok(ctx) }
-async fn sr(ctx: ShowResult<()>) -> HookResult<ShowResult<()>> { Ok(ctx) }
-async fn iq(ctx: ItemQuery<()>) -> HookResult<ItemQuery<()>> { Ok(ctx) }
-async fn fi(ctx: FoundItem<()>) -> HookResult<FoundItem<()>> { Ok(ctx) }
-async fn bu(ctx: BeforeUpdate<()>) -> HookResult<BeforeUpdate<()>> { Ok(ctx) }
-async fn au(ctx: AfterUpdate<()>) -> HookResult<AfterUpdate<()>> { Ok(ctx) }
-async fn au_event(_: AfterUpdate<()>) -> TaskResult { Ok(()) }
-async fn bd(ctx: BeforeDelete<()>) -> HookResult<BeforeDelete<()>> { Ok(ctx) }
-async fn bd_event(_: BeforeDelete<()>) -> TaskResult { Ok(()) }
-async fn ad(ctx: AfterDelete<()>) -> HookResult<AfterDelete<()>> { Ok(ctx) }
-async fn ad_event(_: AfterDelete<()>) -> TaskResult { Ok(()) }
+async fn bi(ctx: BeforeInsert<()>) -> HookResult<BeforeInsert<()>> {
+    Ok(ctx)
+}
+async fn ai(ctx: AfterInsert<()>) -> HookResult<AfterInsert<()>> {
+    Ok(ctx)
+}
+async fn ai_event(_: AfterInsert<()>) -> TaskResult {
+    Ok(())
+}
+async fn lq(ctx: ListQuery<()>) -> HookResult<ListQuery<()>> {
+    Ok(ctx)
+}
+async fn pr(ctx: PageResult<()>) -> HookResult<PageResult<()>> {
+    Ok(ctx)
+}
+async fn pr_event(_: PageResult<()>) -> TaskResult {
+    Ok(())
+}
+async fn sq(ctx: ShowQuery<()>) -> HookResult<ShowQuery<()>> {
+    Ok(ctx)
+}
+async fn sr(ctx: ShowResult<()>) -> HookResult<ShowResult<()>> {
+    Ok(ctx)
+}
+async fn iq(ctx: ItemQuery<()>) -> HookResult<ItemQuery<()>> {
+    Ok(ctx)
+}
+async fn fi(ctx: FoundItem<()>) -> HookResult<FoundItem<()>> {
+    Ok(ctx)
+}
+async fn bu(ctx: BeforeUpdate<()>) -> HookResult<BeforeUpdate<()>> {
+    Ok(ctx)
+}
+async fn au(ctx: AfterUpdate<()>) -> HookResult<AfterUpdate<()>> {
+    Ok(ctx)
+}
+async fn au_event(_: AfterUpdate<()>) -> TaskResult {
+    Ok(())
+}
+async fn bd(ctx: BeforeDelete<()>) -> HookResult<BeforeDelete<()>> {
+    Ok(ctx)
+}
+async fn bd_event(_: BeforeDelete<()>) -> TaskResult {
+    Ok(())
+}
+async fn ad(ctx: AfterDelete<()>) -> HookResult<AfterDelete<()>> {
+    Ok(ctx)
+}
+async fn ad_event(_: AfterDelete<()>) -> TaskResult {
+    Ok(())
+}
 
 fn app(db: Database) -> rex::BuiltApp<()> {
     let resource = Resource::new("users", &users::TABLE)
-        .add(insert()
-            .transaction()
-            .fillable([users::EMAIL, users::NAME])
-            .validate(Rules::new().field(users::NAME, [required()]))
-            .timestamps(users::CREATED_AT, users::UPDATED_AT)
-            .before_insert_hook(bi)
-            .after_insert_event(ai_event)
-            .after_insert_hook(ai)
-            .after_commit_event(ai_event))
-        .add(paginate().before_query_hook(lq).after_query_hook(pr).after_query_event(pr_event).after_commit_event(pr_event))
+        .add(
+            insert()
+                .transaction()
+                .fillable([users::EMAIL, users::NAME])
+                .validate(Rules::new().field(users::NAME, [required()]))
+                .timestamps(users::CREATED_AT, users::UPDATED_AT)
+                .before_insert_hook(bi)
+                .after_insert_event(ai_event)
+                .after_insert_hook(ai)
+                .after_commit_event(ai_event),
+        )
+        .add(
+            paginate()
+                .before_query_hook(lq)
+                .after_query_hook(pr)
+                .after_query_event(pr_event)
+                .after_commit_event(pr_event),
+        )
         .add(show().transaction().before_query_hook(sq).after_query_hook(sr))
-        .add(update()
-            .fillable([users::NAME])
-            .touch(users::UPDATED_AT)
-            .before_query_hook(iq)
-            .after_query_hook(fi)
-            .before_update_hook(bu)
-            .after_update_hook(au)
-            .after_commit_event(au_event))
-        .add(delete()
-            .transaction()
-            .before_query_hook(iq)
-            .after_query_hook(fi)
-            .before_delete_event(bd_event)
-            .before_delete_hook(bd)
-            .after_delete_hook(ad)
-            .after_commit_event(ad_event));
+        .add(
+            update()
+                .fillable([users::NAME])
+                .touch(users::UPDATED_AT)
+                .before_query_hook(iq)
+                .after_query_hook(fi)
+                .before_update_hook(bu)
+                .after_update_hook(au)
+                .after_commit_event(au_event),
+        )
+        .add(
+            delete()
+                .transaction()
+                .before_query_hook(iq)
+                .after_query_hook(fi)
+                .before_delete_event(bd_event)
+                .before_delete_hook(bd)
+                .after_delete_hook(ad)
+                .after_commit_event(ad_event),
+        );
     let config = AppConfig { steps_header: true, ..AppConfig::default() };
     App::new(config, db, ()).version(Version::new("v1").resource(resource)).build().expect("build")
 }

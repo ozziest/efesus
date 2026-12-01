@@ -49,7 +49,9 @@ const NOT_ENABLED: [&str; 5] = ["fields", "sort", "q", "with", "trashed"];
 
 pub(crate) fn reject_disabled_features(req: &Request) -> Result<(), Halt> {
     match req.query_names().find(|name| NOT_ENABLED.contains(name)) {
-        Some(name) => Err(ApiError::bad_request(format!("The `{name}` parameter is not enabled on this endpoint.")).into()),
+        Some(name) => {
+            Err(ApiError::bad_request(format!("The `{name}` parameter is not enabled on this endpoint.")).into())
+        }
         None => Ok(()),
     }
 }

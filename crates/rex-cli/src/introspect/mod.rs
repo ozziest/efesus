@@ -39,7 +39,9 @@ pub async fn read(url: &str, exclude: &[String]) -> Result<Introspection, String
         Err("the database URL must start with `sqlite:`, `postgres://` or `postgresql://`".to_string())
     }?;
     result.tables.retain(|t| !exclude.contains(&t.name));
-    result.problems.retain(|p| !exclude.iter().any(|name| p.starts_with(&format!("{name}:")) || p.starts_with(&format!("{name}."))));
+    result.problems.retain(|p| {
+        !exclude.iter().any(|name| p.starts_with(&format!("{name}:")) || p.starts_with(&format!("{name}.")))
+    });
     result.tables.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(result)
 }
@@ -53,7 +55,8 @@ pub(crate) fn assemble(
 ) {
     match primary_keys {
         [] => {
-            out.problems.push(format!("{table}: skipped, it has no primary key (Rex needs a single-column primary key)"));
+            out.problems
+                .push(format!("{table}: skipped, it has no primary key (Rex needs a single-column primary key)"));
             return;
         }
         [_] => {}

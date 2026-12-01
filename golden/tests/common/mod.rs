@@ -36,8 +36,13 @@ where
         eprintln!("!!! REX_SKIP_POSTGRES=1: Postgres tests are SKIPPED");
         return;
     }
-    let base = std::env::var("REX_TEST_POSTGRES_URL").unwrap_or_else(|_| "postgres://rex:rex@localhost:55432/rex".into());
-    let admin = PgPoolOptions::new().max_connections(1).connect(&base).await.expect("Postgres is required (docker compose up -d)");
+    let base =
+        std::env::var("REX_TEST_POSTGRES_URL").unwrap_or_else(|_| "postgres://rex:rex@localhost:55432/rex".into());
+    let admin = PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&base)
+        .await
+        .expect("Postgres is required (docker compose up -d)");
     let schema = format!("rex_golden_{}", uuid::Uuid::new_v4().simple());
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}"))).execute(&admin).await.expect("schema");
     let options = PgConnectOptions::from_str(&base).expect("url").options([("search_path", schema.as_str())]);

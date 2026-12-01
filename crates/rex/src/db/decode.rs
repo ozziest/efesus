@@ -38,13 +38,17 @@ fn sqlite_value(row: &SqliteRow, i: usize, column: Column, storage: &str) -> Res
             other => return Err(drift_value(column, &other.to_string())),
         },
         (ColumnType::Real, "REAL" | "INTEGER") => float(column, row.try_get::<f64, _>(i)?)?,
-        (ColumnType::Text | ColumnType::Varchar(_) | ColumnType::Uuid | ColumnType::Numeric, "TEXT") => Json::from(text()?),
+        (ColumnType::Text | ColumnType::Varchar(_) | ColumnType::Uuid | ColumnType::Numeric, "TEXT") => {
+            Json::from(text()?)
+        }
         (ColumnType::Timestamp, "TEXT") => {
             let raw = text()?;
             let at = parse_timestamp(&raw).ok_or_else(|| drift_value(column, &raw))?;
             Json::from(format_timestamp(&at))
         }
-        (ColumnType::Json, "TEXT") => serde_json::from_str(&text()?).map_err(|e| drift_value(column, &e.to_string()))?,
+        (ColumnType::Json, "TEXT") => {
+            serde_json::from_str(&text()?).map_err(|e| drift_value(column, &e.to_string()))?
+        }
         // A JSON-typed column with NUMERIC affinity stores `5` as an integer; same value.
         (ColumnType::Json, "INTEGER") => Json::from(row.try_get::<i64, _>(i)?),
         (ColumnType::Json, "REAL") => float(column, row.try_get::<f64, _>(i)?)?,
@@ -93,9 +97,12 @@ fn pg_value(row: &PgRow, i: usize, column: Column, pg_type: &str) -> Result<Json
 }
 
 fn known(table: &Table, name: &str) -> Result<Column, Halt> {
-    table
-        .find(name)
-        .ok_or_else(|| Halt::internal(format!("query returned column `{name}`, which is not in the generated schema of {}", table.name)))
+    table.find(name).ok_or_else(|| {
+        Halt::internal(format!(
+            "query returned column `{name}`, which is not in the generated schema of {}",
+            table.name
+        ))
+    })
 }
 
 fn float(column: Column, f: f64) -> Result<Json, Halt> {

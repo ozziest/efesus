@@ -12,12 +12,16 @@ use serde_json::json;
 
 fn app(t: &TestDb) -> TestClient {
     let resource = Resource::new("users", &users::TABLE)
-        .add(insert()
-            .fillable([users::EMAIL, users::NAME, users::AGE])
-            .validate(Rules::new()
-                .field(users::EMAIL, [required(), email()])
-                .field(users::NAME, [required(), min(2), max(50)]))
-            .timestamps(users::CREATED_AT, users::UPDATED_AT))
+        .add(
+            insert()
+                .fillable([users::EMAIL, users::NAME, users::AGE])
+                .validate(
+                    Rules::new()
+                        .field(users::EMAIL, [required(), email()])
+                        .field(users::NAME, [required(), min(2), max(50)]),
+                )
+                .timestamps(users::CREATED_AT, users::UPDATED_AT),
+        )
         .add(paginate().per_page(PerPage { default: 2, min: 1, max: 5 }))
         .add(show())
         .add(update().fillable([users::NAME, users::AGE]).touch(users::UPDATED_AT))
@@ -33,7 +37,9 @@ fn app(t: &TestDb) -> TestClient {
 async fn full_crud_flow() {
     each_backend(ddl, |t| async move {
         let client = app(&t);
-        let created = client.post("/api/v1/users", json!({ "email": "ada@example.com", "name": "Ada", "age": 36, "id": 999 })).await;
+        let created = client
+            .post("/api/v1/users", json!({ "email": "ada@example.com", "name": "Ada", "age": 36, "id": 999 }))
+            .await;
         assert_eq!(created.status, 201, "[{}] {}", t.name, created.text);
         let id = created.body["id"].as_i64().expect("id");
         assert_ne!(id, 999, "id is not fillable, so the client value is dropped");
@@ -47,7 +53,8 @@ async fn full_crud_flow() {
         assert_eq!(shown.status, 200);
         assert_eq!(shown.body, created.body, "[{}] show returns what insert returned", t.name);
 
-        let updated = client.put(&format!("/api/v1/users/{id}"), json!({ "name": "Ada L.", "email": "ignored@x.io" })).await;
+        let updated =
+            client.put(&format!("/api/v1/users/{id}"), json!({ "name": "Ada L.", "email": "ignored@x.io" })).await;
         assert_eq!(updated.status, 200, "{}", updated.text);
         assert_eq!(updated.body["name"], "Ada L.");
         assert_eq!(updated.body["email"], "ada@example.com", "email is not fillable on update");
@@ -69,12 +76,17 @@ async fn pagination() {
     each_backend(ddl, |t| async move {
         let client = app(&t);
         for i in 0..5 {
-            let r = client.post("/api/v1/users", json!({ "email": format!("u{i}@x.io"), "name": format!("User {i}") })).await;
+            let r = client
+                .post("/api/v1/users", json!({ "email": format!("u{i}@x.io"), "name": format!("User {i}") }))
+                .await;
             assert_eq!(r.status, 201, "{}", r.text);
         }
         let first = client.get("/api/v1/users").await;
         assert_eq!(first.status, 200);
-        assert_eq!(first.body["pagination"], json!({ "total": 5, "lastPage": 3, "perPage": 2, "currentPage": 1, "from": 0, "to": 2 }));
+        assert_eq!(
+            first.body["pagination"],
+            json!({ "total": 5, "lastPage": 3, "perPage": 2, "currentPage": 1, "from": 0, "to": 2 })
+        );
         assert_eq!(first.body["data"][0]["name"], "User 0", "ordered by primary key");
 
         let last = client.get("/api/v1/users?page=3&per_page=2").await;
@@ -113,7 +125,9 @@ async fn validation_and_type_errors() {
             } })
         );
 
-        let r = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "x".repeat(51), "age": 3_000_000_000_i64 })).await;
+        let r = client
+            .post("/api/v1/users", json!({ "email": "a@b.co", "name": "x".repeat(51), "age": 3_000_000_000_i64 }))
+            .await;
         assert_eq!(r.status, 400);
         assert_eq!(r.body["errors"]["age"], json!(["The age must be a 32-bit integer."]));
         assert_eq!(
@@ -156,11 +170,13 @@ async fn update_with_empty_form_returns_item() {
     each_backend(ddl, |t| async move {
         let client = TestClient::new(
             &App::new(AppConfig::default(), t.db.clone(), ())
-                .version(Version::new("v1").resource(
-                    Resource::new("users", &users::TABLE)
-                        .add(insert().fillable([users::EMAIL, users::NAME]))
-                        .add(update().fillable([users::NAME])),
-                ))
+                .version(
+                    Version::new("v1").resource(
+                        Resource::new("users", &users::TABLE)
+                            .add(insert().fillable([users::EMAIL, users::NAME]))
+                            .add(update().fillable([users::NAME])),
+                    ),
+                )
                 .build()
                 .expect("build"),
         );

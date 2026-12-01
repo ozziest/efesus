@@ -9,17 +9,16 @@ use crate::{forms, presets};
 
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
-        .add(presets::transactional(insert())
-            .form(forms::new_user())
-            .timestamps(CREATED_AT, UPDATED_AT)
-            .before_insert_hook(hooks::users::normalize_email)
-            .before_insert_hook(hooks::users::email_must_be_unique)
-            .after_commit_event(hooks::users::send_welcome_email))
+        .add(
+            presets::transactional(insert())
+                .form(forms::new_user())
+                .timestamps(CREATED_AT, UPDATED_AT)
+                .before_insert_hook(hooks::users::normalize_email)
+                .before_insert_hook(hooks::users::email_must_be_unique)
+                .after_commit_event(hooks::users::send_welcome_email),
+        )
         .add(presets::standard_list())
         .add(show())
-        .add(update()
-            .form(forms::user_update())
-            .touch(UPDATED_AT))
-        .add(presets::transactional(delete())
-            .before_delete_hook(hooks::users::refuse_if_user_has_posts))
+        .add(update().form(forms::user_update()).touch(UPDATED_AT))
+        .add(presets::transactional(delete()).before_delete_hook(hooks::users::refuse_if_user_has_posts))
 }

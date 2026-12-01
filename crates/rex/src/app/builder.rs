@@ -64,7 +64,13 @@ impl<S: Send + Sync + 'static> App<S> {
                     errors.extend(checks::endpoint(&format!("{at} · {}", kind.as_str()), resource.table, &endpoint));
                     let (method, item) = method_of(kind);
                     let path = if item { format!("{base}/{{{id_param}}}") } else { base.clone() };
-                    let info = EndpointInfo { version: version.name, resource: resource.path, kind, table: resource.table, id_param };
+                    let info = EndpointInfo {
+                        version: version.name,
+                        resource: resource.path,
+                        kind,
+                        table: resource.table,
+                        id_param,
+                    };
                     routes.push(Route { method, path, info, endpoint });
                 }
             }

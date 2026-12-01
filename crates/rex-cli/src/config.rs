@@ -35,11 +35,14 @@ pub fn load(args: &[&str]) -> Result<Config, String> {
 pub fn parse(text: &str, base: &Path) -> Result<Config, String> {
     let doc: toml::Table = text.parse().map_err(|e| format!("rex.toml is not valid TOML: {e}"))?;
     let database = doc.get("database").and_then(|v| v.as_table()).ok_or("rex.toml: missing [database]")?;
-    let database_url = match (database.get("url").and_then(|v| v.as_str()), database.get("url_env").and_then(|v| v.as_str())) {
-        (Some(url), None) => url.to_string(),
-        (None, Some(var)) => std::env::var(var).map_err(|_| format!("rex.toml: url_env = \"{var}\", but {var} is not set"))?,
-        _ => return Err("rex.toml: set exactly one of [database] url or url_env".into()),
-    };
+    let database_url =
+        match (database.get("url").and_then(|v| v.as_str()), database.get("url_env").and_then(|v| v.as_str())) {
+            (Some(url), None) => url.to_string(),
+            (None, Some(var)) => {
+                std::env::var(var).map_err(|_| format!("rex.toml: url_env = \"{var}\", but {var} is not set"))?
+            }
+            _ => return Err("rex.toml: set exactly one of [database] url or url_env".into()),
+        };
     let schema = doc.get("schema").and_then(|v| v.as_table());
     let out = schema.and_then(|s| s.get("out")).and_then(|v| v.as_str()).unwrap_or("src/schema");
     let exclude = schema
@@ -56,7 +59,8 @@ mod tests {
 
     #[test]
     fn parses_literal_url() {
-        let c = parse("[database]\nurl = \"sqlite://x.db\"\n[schema]\nout = \"gen\"\nexclude = [\"a\"]", Path::new("/p"));
+        let c =
+            parse("[database]\nurl = \"sqlite://x.db\"\n[schema]\nout = \"gen\"\nexclude = [\"a\"]", Path::new("/p"));
         let c = c.unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(c.database_url, "sqlite://x.db");
         assert_eq!(c.out, PathBuf::from("/p/gen"));

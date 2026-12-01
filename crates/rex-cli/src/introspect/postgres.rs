@@ -20,14 +20,19 @@ const PRIMARY_KEYS: &str = "
     ORDER BY kcu.table_name, kcu.ordinal_position";
 
 pub(crate) async fn read(url: &str) -> Result<Introspection, String> {
-    let pool = PgPoolOptions::new().max_connections(1).connect(url).await.map_err(|e| format!("cannot connect: {e}"))?;
+    let pool =
+        PgPoolOptions::new().max_connections(1).connect(url).await.map_err(|e| format!("cannot connect: {e}"))?;
     let columns = sqlx::query(COLUMNS).fetch_all(&pool).await.map_err(|e| format!("cannot read columns: {e}"))?;
-    let keys = sqlx::query(PRIMARY_KEYS).fetch_all(&pool).await.map_err(|e| format!("cannot read primary keys: {e}"))?;
+    let keys =
+        sqlx::query(PRIMARY_KEYS).fetch_all(&pool).await.map_err(|e| format!("cannot read primary keys: {e}"))?;
     pool.close().await;
 
     let mut primary_keys: Vec<(String, String)> = Vec::new();
     for row in keys {
-        primary_keys.push((row.try_get("table_name").map_err(|e| e.to_string())?, row.try_get("column_name").map_err(|e| e.to_string())?));
+        primary_keys.push((
+            row.try_get("table_name").map_err(|e| e.to_string())?,
+            row.try_get("column_name").map_err(|e| e.to_string())?,
+        ));
     }
 
     let mut tables: Vec<(String, Vec<_>)> = Vec::new();

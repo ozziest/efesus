@@ -1,6 +1,44 @@
 //! Endpoint builders. A builder only holds configuration (data); the flow lives in
 //! `rex::handlers`. A method that makes no sense for an endpoint type does not exist on it, so
 //! `paginate().before_insert_hook(..)` does not compile.
+//!
+//! The right shapes compile:
+//!
+//! ```
+//! use rex::prelude::*;
+//! type BeforeInsert = rex::BeforeInsert<()>;
+//! type AfterInsert = rex::AfterInsert<()>;
+//! async fn hook(ctx: BeforeInsert) -> HookResult<BeforeInsert> { Ok(ctx) }
+//! async fn event(_ctx: AfterInsert) -> TaskResult { Ok(()) }
+//! let _ = insert::<()>().before_insert_hook(hook).after_insert_event(event).after_commit_event(event);
+//! ```
+//!
+//! A hook of another slot does not compile:
+//!
+//! ```compile_fail,E0631
+//! use rex::prelude::*;
+//! type AfterInsert = rex::AfterInsert<()>;
+//! async fn wrong_slot(ctx: AfterInsert) -> HookResult<AfterInsert> { Ok(ctx) }
+//! let _ = insert::<()>().before_insert_hook(wrong_slot);
+//! ```
+//!
+//! An event (returns `TaskResult`) is not a hook:
+//!
+//! ```compile_fail,E0271
+//! use rex::prelude::*;
+//! type AfterInsert = rex::AfterInsert<()>;
+//! async fn an_event(_ctx: AfterInsert) -> TaskResult { Ok(()) }
+//! let _ = insert::<()>().after_insert_hook(an_event);
+//! ```
+//!
+//! A slot of another endpoint type does not exist:
+//!
+//! ```compile_fail,E0599
+//! use rex::prelude::*;
+//! type BeforeInsert = rex::BeforeInsert<()>;
+//! async fn hook(ctx: BeforeInsert) -> HookResult<BeforeInsert> { Ok(ctx) }
+//! let _ = paginate::<()>().before_insert_hook(hook);
+//! ```
 
 mod common;
 mod def;

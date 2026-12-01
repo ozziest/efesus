@@ -10,7 +10,6 @@ pub(crate) fn code_value(op: &str, table: &Table, column: Column, value: &Value)
     if !table.contains(&column) {
         return Err(Halt::internal(format!("{op}: {} is not a column of {}", column.qualified(), table.name)));
     }
-    to_typed(column, value).map_err(|_| {
-        Halt::internal(format!("{op}: {} is {:?}, got {value}", column.qualified(), column.ty))
-    })
+    to_typed(column, value)
+        .map_err(|_| Halt::internal(format!("{op}: {} is {:?}, got {value}", column.qualified(), column.ty)))
 }

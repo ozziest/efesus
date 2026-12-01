@@ -23,7 +23,11 @@ use crate::handlers::{self, Outcome};
 use crate::http::{Request, Response};
 use crate::trace;
 
-pub(crate) async fn run_route<S: Send + Sync + 'static>(route: &Route<S>, runtime: &Runtime<S>, req: Request) -> Response {
+pub(crate) async fn run_route<S: Send + Sync + 'static>(
+    route: &Route<S>,
+    runtime: &Runtime<S>,
+    req: Request,
+) -> Response {
     let mut tx: Option<TxHandle> = None;
     // `AssertUnwindSafe`: after a panic, the request's whole context is dropped and never reused;
     // only the transaction box survives, and it is rolled back below.
@@ -53,7 +57,8 @@ async fn execute<S: Send + Sync + 'static>(
     req: Request,
     tx: &mut Option<TxHandle>,
 ) -> Result<Outcome, Halt> {
-    let mut ctx = RequestCtx { req, db: Db::new(runtime.db.clone()), state: Arc::clone(&runtime.state), endpoint: route.info };
+    let mut ctx =
+        RequestCtx { req, db: Db::new(runtime.db.clone()), state: Arc::clone(&runtime.state), endpoint: route.info };
 
     if route.endpoint.transaction() {
         let (db, handle) = Db::begin(&runtime.db).await?;

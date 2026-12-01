@@ -34,9 +34,7 @@ impl Rules {
     pub fn describe(&self) -> Vec<String> {
         self.fields
             .iter()
-            .map(|(c, rules)| {
-                format!("{}: {}", c.name, rules.iter().map(Rule::name).collect::<Vec<_>>().join(", "))
-            })
+            .map(|(c, rules)| format!("{}: {}", c.name, rules.iter().map(Rule::name).collect::<Vec<_>>().join(", ")))
             .collect()
     }
 

@@ -191,7 +191,8 @@ async fn rollback_keeps_events_but_skips_commit_events() {
 #[tokio::test]
 async fn without_transaction_each_write_is_final() {
     each_backend(ddl, |t| async move {
-        let (client, _) = client(&t, Resource::new("users", &users::TABLE).add(users_insert().after_insert_hook(reject)));
+        let (client, _) =
+            client(&t, Resource::new("users", &users::TABLE).add(users_insert().after_insert_hook(reject)));
         assert_eq!(client.post("/api/v1/users", new_user()).await.status, 400);
         assert_eq!(t.count("users").await, 1, "[{}] no transaction: the INSERT stays", t.name);
         t
@@ -222,7 +223,9 @@ async fn panic_becomes_500_and_rolls_back() {
     each_backend(ddl, |t| async move {
         let (client, _) = client(
             &t,
-            Resource::new("users", &users::TABLE).add(users_insert().transaction().after_insert_hook(explode)).add(paginate()),
+            Resource::new("users", &users::TABLE)
+                .add(users_insert().transaction().after_insert_hook(explode))
+                .add(paginate()),
         );
         let r = client.post("/api/v1/users", new_user()).await;
         assert_eq!((r.status, r.body["error"].as_str()), (500, Some("Internal server error")));
@@ -236,8 +239,10 @@ async fn panic_becomes_500_and_rolls_back() {
 #[tokio::test]
 async fn leaked_db_fails_loudly() {
     each_backend(ddl, |t| async move {
-        let (client, state) =
-            client(&t, Resource::new("users", &users::TABLE).add(users_insert().transaction().after_insert_hook(leak_db)));
+        let (client, state) = client(
+            &t,
+            Resource::new("users", &users::TABLE).add(users_insert().transaction().after_insert_hook(leak_db)),
+        );
         assert_eq!(client.post("/api/v1/users", new_user()).await.status, 201);
         let leaked = state.leaked.lock().ok().and_then(|mut l| l.take()).expect("leaked db");
         let err = leaked.count(&SelectQuery::new(&users::TABLE)).await.err().map(|e| e.to_string()).unwrap_or_default();
@@ -255,7 +260,9 @@ async fn before_query_hook_narrows_show() {
             Resource::new("users", &users::TABLE).add(users_insert()).add(show().before_query_hook(only_ada)),
         );
         let ada = client.post("/api/v1/users", new_user()).await.body["id"].as_i64().unwrap_or_default();
-        let bob = client.post("/api/v1/users", json!({ "email": "b@x.io", "name": "bob" })).await.body["id"].as_i64().unwrap_or_default();
+        let bob = client.post("/api/v1/users", json!({ "email": "b@x.io", "name": "bob" })).await.body["id"]
+            .as_i64()
+            .unwrap_or_default();
         assert_eq!(client.get(&format!("/api/v1/users/{ada}")).await.status, 200);
         assert_eq!(client.get(&format!("/api/v1/users/{bob}")).await.status, 404, "[{}]", t.name);
         t

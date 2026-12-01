@@ -56,7 +56,8 @@ pub async fn update<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Update<S
         None => Some(ctx.item.clone()),
     };
     // No row back means it disappeared between the lookup and the UPDATE.
-    let updated = updated.ok_or_else(|| crate::error::ApiError::not_found(format!("The item is not found on {}.", table.name)))?;
+    let updated = updated
+        .ok_or_else(|| crate::error::ApiError::not_found(format!("The item is not found on {}.", table.name)))?;
 
     let ctx = cfg.after_update.run(ctx.into_after(updated)).await?;
 
