@@ -48,7 +48,15 @@ impl<S: Send + Sync + 'static> BuiltApp<S> {
     /// Listens on `host:port` and serves until the process stops.
     pub async fn serve(self) -> Result<(), Error> {
         let address = format!("{}:{}", self.runtime.config.host, self.runtime.config.port);
-        let listener = tokio::net::TcpListener::bind(&address).await?;
+        let listener = tokio::net::TcpListener::bind(&address).await.map_err(|e| {
+            let hint = match e.kind() {
+                std::io::ErrorKind::AddrInUse => {
+                    " Another program is using this port. Stop it, or choose another port (AppConfig::port, e.g. APP_PORT=3001)."
+                }
+                _ => "",
+            };
+            Error::Config(format!("cannot listen on {address}: {e}.{hint}"))
+        })?;
         // Printed regardless of the log level, so a started server is always visible.
         eprintln!("Rex API listens on http://{address}");
         for route in self.routes() {
