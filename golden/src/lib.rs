@@ -1,0 +1,21 @@
+//! The golden Rex API project: a small blog API (users, posts).
+//!
+//! `main.rs` and the tests both call [`build`], so tests exercise exactly the served app.
+
+pub mod app;
+pub mod forms;
+pub mod mailer;
+pub mod migrate;
+pub mod presets;
+pub mod rules;
+pub mod schema;
+pub mod v1;
+
+use rex::{AppConfig, BuildErrors, BuiltApp, Database};
+
+use app::{App, AppState};
+
+/// The whole application. Every route is reachable from here (no folder scanning).
+pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltApp<AppState>, BuildErrors> {
+    App::new(config, db, state).version(v1::version()).build()
+}

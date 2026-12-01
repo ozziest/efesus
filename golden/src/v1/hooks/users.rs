@@ -1,0 +1,36 @@
+use rex::prelude::*;
+
+use crate::app::{AfterInsert, BeforeDelete, BeforeInsert};
+use crate::schema::{posts, users};
+
+/// `Ada@Example.COM` → `ada@example.com`. Runs after validation, so the email is present.
+pub async fn normalize_email(mut ctx: BeforeInsert) -> HookResult<BeforeInsert> {
+    let email = ctx.form.require_str(users::EMAIL)?.to_lowercase();
+    ctx.form.set(users::EMAIL, email);
+    Ok(ctx)
+}
+
+pub async fn email_must_be_unique(ctx: BeforeInsert) -> HookResult<BeforeInsert> {
+    let mut query = SelectQuery::new(&users::TABLE);
+    query.where_eq(users::EMAIL, ctx.form.require_str(users::EMAIL)?)?;
+    if ctx.db.exists(&query).await? {
+        return Err(ApiError::bad_request("The email is already in use.").into());
+    }
+    Ok(ctx)
+}
+
+/// Mail cannot be undone, so it runs only after the user row is committed.
+pub async fn send_welcome_email(ctx: AfterInsert) -> TaskResult {
+    let email = ctx.item.require_str(users::EMAIL)?;
+    ctx.state.mailer.send_welcome(email).await
+}
+
+pub async fn refuse_if_user_has_posts(ctx: BeforeDelete) -> HookResult<BeforeDelete> {
+    let mut query = SelectQuery::new(&posts::TABLE);
+    query.where_eq(posts::USER_ID, ctx.item.require_i64(users::ID)?)?;
+    let count = ctx.db.count(&query).await?;
+    if count > 0 {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("The user still has {count} post(s).")).into());
+    }
+    Ok(ctx)
+}

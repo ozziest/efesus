@@ -1,0 +1,7 @@
+# Settings for the `rex` CLI (`rex schema pull`, `rex schema check`).
+[database]
+url_env = "DATABASE_URL"
+
+[schema]
+out = "src/schema"
+exclude = ["_sqlx_migrations"]

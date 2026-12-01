@@ -1,0 +1,69 @@
+mod common;
+
+use common::{each_backend, eventually};
+use rex::serde_json::json;
+
+#[tokio::test]
+async fn sign_up_normalizes_and_sends_welcome_mail() {
+    each_backend(|env| async move {
+        let r = env.client.post("/api/v1/users", json!({ "email": "Ada@Example.COM", "name": "Ada", "age": 36 })).await;
+        assert_eq!(r.status, 201, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["email"], "ada@example.com");
+        eventually("welcome mail", || env.mailer.sent() == ["ada@example.com"]).await;
+
+        let again = env.client.post("/api/v1/users", json!({ "email": "ada@EXAMPLE.com", "name": "Ada 2" })).await;
+        assert_eq!((again.status, again.body["error"].as_str()), (400, Some("The email is already in use.")));
+        assert_eq!(env.mailer.sent().len(), 1, "a failed sign-up sends no mail");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn validation() {
+    each_backend(|env| async move {
+        let r = env.client.post("/api/v1/users", json!({ "email": "not-an-email", "name": "A", "age": 7 })).await;
+        assert_eq!(r.status, 400);
+        assert_eq!(
+            r.body["errors"],
+            json!({
+                "name": ["The name must be at least 2 characters."],
+                "age": ["The age field must be between 13 and 130."],
+                "email": ["The email format is invalid."],
+            }),
+            "[{}]",
+            env.backend
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn update_cannot_change_email_and_touches_updated_at() {
+    each_backend(|env| async move {
+        let created = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
+        let id = created.body["id"].as_i64().unwrap_or_default();
+        let r = env.client.put(&format!("/api/v1/users/{id}"), json!({ "name": "Ada L.", "email": "x@y.zz" })).await;
+        assert_eq!(r.status, 200, "{}", r.text);
+        assert_eq!((r.body["name"].as_str(), r.body["email"].as_str()), (Some("Ada L."), Some("a@b.co")));
+        assert!(r.body["updated_at"].as_str() >= created.body["updated_at"].as_str());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_user_with_posts_cannot_be_deleted() {
+    each_backend(|env| async move {
+        let user = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await.body["id"].as_i64().unwrap_or_default();
+        let post = env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Hello", "body": "First" })).await;
+        assert_eq!(post.status, 201, "{}", post.text);
+
+        let r = env.client.delete(&format!("/api/v1/users/{user}")).await;
+        assert_eq!((r.status, r.body["error"].as_str()), (409, Some("The user still has 1 post(s).")), "[{}]", env.backend);
+
+        let post_id = post.body["id"].as_i64().unwrap_or_default();
+        assert_eq!(env.client.delete(&format!("/api/v1/posts/{post_id}")).await.status, 204);
+        assert_eq!(env.client.delete(&format!("/api/v1/users/{user}")).await.status, 204);
+        assert_eq!(env.client.get(&format!("/api/v1/users/{user}")).await.status, 404);
+    })
+    .await;
+}

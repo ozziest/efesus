@@ -580,6 +580,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "golden"
+version = "0.0.1"
+dependencies = [
+ "dotenvy",
+ "rex",
+ "rex-cli",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

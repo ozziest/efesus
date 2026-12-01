@@ -1,0 +1,19 @@
+[package]
+name = "golden"
+description = "The reference Rex API project. LLMs and humans copy patterns from here."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+rex.workspace = true
+dotenvy.workspace = true
+sqlx = { workspace = true, features = ["migrate"] }
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rex-cli = { path = "../crates/rex-cli" }
+tempfile = "3"
+uuid = { workspace = true, features = ["v4"] }

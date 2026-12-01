@@ -36,8 +36,18 @@ pub(crate) fn run(routes: &[RouteInfo], args: &[String]) -> Result<String, Strin
     Ok(match (json, explain.is_some()) {
         (true, _) => serde_json::Value::from(selected.iter().map(|r| r.to_json()).collect::<Vec<_>>()).to_string(),
         (false, true) => selected.iter().map(|r| r.explain()).collect::<Vec<_>>().join("\n"),
-        (false, false) => selected.iter().map(|r| r.summary()).collect::<Vec<_>>().join("\n"),
+        (false, false) => table(&selected),
     })
+}
+
+/// The route list, aligned: `GET     /api/v1/users        v1 · users · paginate → rex::handlers::paginate`
+fn table(routes: &[&RouteInfo]) -> String {
+    let path_width = routes.iter().map(|r| r.path.len()).max().unwrap_or(0);
+    routes
+        .iter()
+        .map(|r| format!("{:<7} {:<path_width$}  {} · {} · {} → {}", r.method, r.path, r.version, r.resource, r.kind, r.handler))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -67,7 +77,7 @@ mod tests {
     #[test]
     fn lists_explains_and_rejects() {
         let routes = [route()];
-        assert_eq!(run(&routes, &args(&["routes"])), Ok("GET /api/v1/users  v1 · users · paginate → rex::handlers::paginate".into()));
+        assert_eq!(run(&routes, &args(&["routes"])), Ok("GET     /api/v1/users  v1 · users · paginate → rex::handlers::paginate".into()));
         let explained = run(&routes, &args(&["routes", "--explain", "get /api/v1/users"])).unwrap_or_default();
         assert!(explained.contains("     1  query.parse             page"), "{explained}");
         let json = run(&routes, &args(&["routes", "--json"])).unwrap_or_default();

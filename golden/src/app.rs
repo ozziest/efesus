@@ -1,0 +1,36 @@
+//! The project's typed state and its type aliases. Written once; every hook signature then reads
+//! `async fn f(ctx: BeforeInsert) -> HookResult<BeforeInsert>` with no generics.
+
+use std::sync::Arc;
+
+use crate::mailer::Mailer;
+
+/// Services shared by every request: `ctx.state.mailer`. A missing field is a compile error.
+pub struct AppState {
+    pub mailer: Arc<Mailer>,
+}
+
+pub type App = rex::App<AppState>;
+pub type Version = rex::Version<AppState>;
+pub type Resource = rex::Resource<AppState>;
+
+// Endpoint builders (for preset return types).
+pub type Insert = rex::Insert<AppState>;
+pub type Paginate = rex::Paginate<AppState>;
+pub type Show = rex::Show<AppState>;
+pub type Update = rex::Update<AppState>;
+pub type Delete = rex::Delete<AppState>;
+
+// Hook contexts, one per slot.
+pub type BeforeInsert = rex::BeforeInsert<AppState>;
+pub type AfterInsert = rex::AfterInsert<AppState>;
+pub type ListQuery = rex::ListQuery<AppState>;
+pub type PageResult = rex::PageResult<AppState>;
+pub type ShowQuery = rex::ShowQuery<AppState>;
+pub type ShowResult = rex::ShowResult<AppState>;
+pub type ItemQuery = rex::ItemQuery<AppState>;
+pub type FoundItem = rex::FoundItem<AppState>;
+pub type BeforeUpdate = rex::BeforeUpdate<AppState>;
+pub type AfterUpdate = rex::AfterUpdate<AppState>;
+pub type BeforeDelete = rex::BeforeDelete<AppState>;
+pub type AfterDelete = rex::AfterDelete<AppState>;
