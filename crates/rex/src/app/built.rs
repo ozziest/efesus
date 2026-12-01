@@ -41,6 +41,11 @@ impl<S: Send + Sync + 'static> BuiltApp<S> {
         axum_glue::router(&self.routes, &self.runtime)
     }
 
+    /// An in-process HTTP client for integration tests (no port is opened).
+    pub fn test_client(&self) -> crate::testing::TestClient {
+        crate::testing::TestClient::new(self)
+    }
+
     pub fn config(&self) -> &AppConfig {
         &self.runtime.config
     }

@@ -61,7 +61,7 @@ where
     golden::migrate::run(&db).await.expect("migrate");
     let mailer = Arc::new(Mailer::new());
     let app = golden::build(AppConfig::default(), db.clone(), AppState { mailer: Arc::clone(&mailer) }).expect("build");
-    test(Env { backend, db, client: TestClient::new(&app), mailer, url }).await;
+    test(Env { backend, db, client: app.test_client(), mailer, url }).await;
 }
 
 /// Waits for something an event does on its own task.

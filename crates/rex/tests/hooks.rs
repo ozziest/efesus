@@ -41,7 +41,7 @@ fn client(t: &TestDb, resource: Resource<State>) -> (TestClient, State) {
         .version(Version::new("v1").resource(resource))
         .build()
         .expect("build");
-    (TestClient::new(&app), state)
+    (app.test_client(), state)
 }
 
 fn new_user() -> Value {

@@ -5,7 +5,6 @@ mod common;
 use common::each_backend;
 use common::schema::users;
 use rex::prelude::*;
-use rex::testing::TestClient;
 
 /// `age` is declared as text in the database, but the generated schema says Integer.
 fn drifted_ddl(backend: &str) -> String {
@@ -27,7 +26,7 @@ async fn type_drift_is_a_500() {
             .version(Version::new("v1").resource(Resource::new("users", &users::TABLE).add(show())))
             .build()
             .expect("build");
-        let r = TestClient::new(&app).get("/api/v1/users/1").await;
+        let r = app.test_client().get("/api/v1/users/1").await;
         assert_eq!((r.status, r.body["error"].as_str()), (500, Some("Internal server error")), "[{}]", t.name);
         t
     })

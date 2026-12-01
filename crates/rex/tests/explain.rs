@@ -7,7 +7,6 @@ use common::each_backend;
 use common::schema::{ddl, users};
 use rex::prelude::*;
 use rex::rules::required;
-use rex::testing::TestClient;
 use rex::{
     AfterDelete, AfterInsert, AfterUpdate, BeforeDelete, BeforeInsert, BeforeUpdate, FoundItem, ItemQuery, ListQuery,
     PageResult, ShowQuery, ShowResult,
@@ -119,7 +118,7 @@ fn described(app: &rex::BuiltApp<()>, method: &str, path: &str) -> Vec<String> {
 async fn recorded_steps_equal_describe() {
     each_backend(ddl, |t| async move {
         let app = app(t.db.clone());
-        let client = TestClient::new(&app);
+        let client = app.test_client();
 
         let r = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
         assert_eq!(r.status, 201, "{}", r.text);

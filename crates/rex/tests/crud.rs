@@ -30,7 +30,7 @@ fn app(t: &TestDb) -> TestClient {
         .version(Version::new("v1").resource(resource))
         .build()
         .expect("build");
-    TestClient::new(&built)
+    built.test_client()
 }
 
 #[tokio::test]
@@ -168,18 +168,17 @@ async fn ids_and_not_found() {
 #[tokio::test]
 async fn update_with_empty_form_returns_item() {
     each_backend(ddl, |t| async move {
-        let client = TestClient::new(
-            &App::new(AppConfig::default(), t.db.clone(), ())
-                .version(
-                    Version::new("v1").resource(
-                        Resource::new("users", &users::TABLE)
-                            .add(insert().fillable([users::EMAIL, users::NAME]))
-                            .add(update().fillable([users::NAME])),
-                    ),
-                )
-                .build()
-                .expect("build"),
-        );
+        let client = App::new(AppConfig::default(), t.db.clone(), ())
+            .version(
+                Version::new("v1").resource(
+                    Resource::new("users", &users::TABLE)
+                        .add(insert().fillable([users::EMAIL, users::NAME]))
+                        .add(update().fillable([users::NAME])),
+                ),
+            )
+            .build()
+            .expect("build")
+            .test_client();
         let created = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
         let id = created.body["id"].as_i64().unwrap_or_default();
         let r = client.put(&format!("/api/v1/users/{id}"), json!({})).await;

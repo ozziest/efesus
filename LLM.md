@@ -473,7 +473,7 @@ Integration tests should build the same app `main` builds:
 
 ```rust
 let app = my_api::build(AppConfig::default(), db, state)?;
-let client = rex::testing::TestClient::new(&app);
+let client = app.test_client();      // in-process, no port
 let r = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
 assert_eq!(r.status, 201);           // r.body: Value, r.text, r.headers, r.steps() (needs steps_header)
 ```

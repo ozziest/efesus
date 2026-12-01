@@ -1,7 +1,7 @@
 //! An in-process HTTP client for integration tests. No port is opened.
 //!
 //! ```ignore
-//! let client = TestClient::new(&app);
+//! let client = app.test_client();   // same as TestClient::new(&app)
 //! let res = client.post("/api/v1/users", json!({ "name": "Ada" })).await;
 //! assert_eq!(res.status, 201);
 //! ```
