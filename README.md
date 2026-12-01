@@ -107,3 +107,7 @@ If you have no Docker, run the SQLite tests only with `REX_SKIP_POSTGRES=1 cargo
 3. Declare resources and endpoints, and write hooks for the business rules.
 4. Run `cargo run -- rex routes --explain "<METHOD> <path>"` to check what a route does.
 5. Run `rex schema check` in CI; it fails when the generated schema and the database differ.
+
+## License
+
+[MIT](LICENSE)
