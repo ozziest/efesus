@@ -1,0 +1,7 @@
+//! Library part of the `rex` CLI (the binary is a thin wrapper; tests use this directly).
+#![forbid(unsafe_code)]
+
+pub mod codegen;
+pub mod commands;
+pub mod config;
+pub mod introspect;
