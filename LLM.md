@@ -110,7 +110,7 @@ pub struct AppState { pub mailer: Arc<Mailer>, pub admin_token: String }   // `(
 pub type App = rex::App<AppState>;
 pub type Version = rex::Version<AppState>;
 pub type Resource = rex::Resource<AppState>;
-pub type Insert = rex::Insert<AppState>;     // also Paginate, Show, Update, Delete
+pub type Insert = rex::Insert<AppState>;     // also Paginate, ListAll, Show, Update, Patch, Delete
 pub type RequestCtx = rex::RequestCtx<AppState>;     // middlewares
 pub type BeforeInsert = rex::BeforeInsert<AppState>;
 // ... one alias per context type in section 7.2
@@ -194,6 +194,7 @@ pub fn version() -> Version {
 |---|---|---|
 | `insert()` | `POST /{prefix}/{version}/{path}` | `201` + row |
 | `paginate()` | `GET /{prefix}/{version}/{path}` | `200` + `{ data, pagination }` |
+| `list_all()` | `GET .../{path}/all` | `200` + `[rows]` (no pages, no limit: small tables only) |
 | `show()` | `GET .../{path}/{id}` | `200` + row |
 | `update()` | `PUT .../{path}/{id}` | `200` + row |
 | `patch()` | `PATCH .../{path}/{id}` | `200` + row |
@@ -201,25 +202,26 @@ pub fn version() -> Version {
 
 `{id}` takes the primary key column name by default. `Resource::id_param("user_id")` renames it.
 An id that does not match the key type returns `400 {"error":"Unacceptable parameter: abc"}`.
+`/all` is a fixed segment and always wins over `/{id}`, so a text key `"all"` cannot be shown.
 
 ### 6.1 Builder methods (a method missing from a row does not exist on that type and will not compile)
 
-| Method | insert | paginate | show | update | patch | delete |
-|---|---|---|---|---|---|---|
-| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.fillable([..])` (appends) | ✔ | | | ✔ | ✔ | |
-| `.validate(Rules)` (replaces) | ✔ | | | ✔ | ✔ | |
-| `.form(Form)` (replaces fillable + rules) | ✔ | | | ✔ | ✔ | |
-| `.timestamps(created, updated)` | ✔ | | | | | |
-| `.touch(updated)` | | | | ✔ | ✔ | |
-| `.per_page(PerPage { default, min, max })` | | ✔ | | | | |
-| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | |
-| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | ✔ | | |
-| `.before_patch_hook/_event`, `.after_patch_hook/_event` | | | | | ✔ | |
-| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | | ✔ |
+| Method | insert | paginate | list_all | show | update | patch | delete |
+|---|---|---|---|---|---|---|---|
+| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | |
+| `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | |
+| `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | |
+| `.timestamps(created, updated)` | ✔ | | | | | | |
+| `.touch(updated)` | | | | | ✔ | ✔ | |
+| `.per_page(PerPage { default, min, max })` | | ✔ | | | | | |
+| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | |
+| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | | ✔ | | |
+| `.before_patch_hook/_event`, `.after_patch_hook/_event` | | | | | | ✔ | |
+| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | | | ✔ |
 
 List methods (`fillable`, hooks, events) append in call order. Scalar methods (`per_page`,
 `validate`, `form`, `touch`, `timestamps`) replace, so the last call wins. Because of this, a
@@ -242,6 +244,7 @@ resource (section 7.7).
 ```
 insert:   form.fillable → form.validate → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
 paginate: query.parse → query.base → ▸before_query → query.paginate → ▸after_query → 200
+list_all: query.parse → query.base → ▸before_query → query.all → ▸after_query → 200
 show:     query.parse → query.base → ▸before_query → query.find(404) → ▸after_query → 200
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
           → [form.touch] → ▸before_update → action.update → ▸after_update → 200
@@ -254,7 +257,7 @@ wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … han
 - `form.validate` runs your rules **and** the column type checks. All errors come back at once.
 - Insert and update use `RETURNING`, so the response row is the stored row, defaults included.
 - An update with an empty form runs no SQL and returns the row unchanged.
-- Paginate orders by primary key ascending.
+- Paginate and list_all order by primary key ascending. list_all rejects `page` and `per_page`.
 - `update` (PUT) and `patch` (PATCH) both write only the fillable keys that were sent. The
   difference is validation:
   - `update` runs the rules on the sent fields, so a `required` field must be sent every time.
@@ -295,6 +298,7 @@ pub async fn send_welcome_email(ctx: AfterInsert) -> TaskResult {
 }
 
 // before_query hooks narrow the query (a narrowed-away row is a 404 on show/update/delete).
+// paginate and list_all share `ListQuery`, so attach the same filter to both.
 pub async fn only_published(mut ctx: ListQuery) -> HookResult<ListQuery> {
     ctx.query.where_eq(posts::PUBLISHED, true)?;
     Ok(ctx)
@@ -320,8 +324,9 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 |---|---|---|---|
 | insert | before_insert | `BeforeInsert` | `form: Record` |
 | insert | after_insert | `AfterInsert` | `form`, `item: Record` |
-| paginate | before_query | `ListQuery` | `query: SelectQuery`, `page: PageRequest` |
+| paginate, list_all | before_query | `ListQuery` | `query: SelectQuery`, `page: Option<PageRequest>` (`None` on list_all) |
 | paginate | after_query | `PageResult` | `result: Page` |
+| list_all | after_query | `AllResult` | `result: Vec<Record>` |
 | show | before_query | `ShowQuery` | `query` |
 | show | after_query | `ShowResult` | `item` |
 | update, patch, delete | before_query | `ItemQuery` | `query` |
@@ -330,7 +335,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields) |
 | delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
 | any | middleware (hook only, section 7.7) | `RequestCtx` | – |
-| any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
+| any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `AllResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
 
 These are the common fields:
 
@@ -338,7 +343,7 @@ These are the common fields:
   `method()`, `path()`, `extension::<T>()` and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
-- `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `Show`,
+- `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`, `Show`,
   `Update`, `Patch`, `Delete`), `table` and `id_param`.
 
 ### 7.3 What a hook returns
@@ -551,7 +556,7 @@ assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
 These are planned but not built:
 
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
-- **Endpoints:** `list_all`, `force_delete`, `search`, `upsert`, `custom(..)` endpoints
+- **Endpoints:** `force_delete`, `search`, `upsert`, `custom(..)` endpoints
   and routes.
 - **Resource features:** `soft_delete`, `.under(Parent)`, `View`/hidden fields,
   `check_references`. For now a `before_insert` hook does the reference check (see

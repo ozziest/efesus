@@ -5,6 +5,7 @@ use crate::schema::Table;
 pub enum EndpointKind {
     Insert,
     Paginate,
+    ListAll,
     Show,
     Update,
     Patch,
@@ -16,6 +17,7 @@ impl EndpointKind {
         match self {
             EndpointKind::Insert => "insert",
             EndpointKind::Paginate => "paginate",
+            EndpointKind::ListAll => "list_all",
             EndpointKind::Show => "show",
             EndpointKind::Update => "update",
             EndpointKind::Patch => "patch",

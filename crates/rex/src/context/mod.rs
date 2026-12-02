@@ -6,8 +6,10 @@
 //! |---|---|---|---|
 //! | insert | before_insert | `BeforeInsert` | `form` |
 //! | insert | after_insert | `AfterInsert` | `form`, `item` |
-//! | paginate | before_query | `ListQuery` | `query`, `page` |
+//! | paginate | before_query | `ListQuery` | `query`, `page: Some(..)` |
 //! | paginate | after_query | `PageResult` | `result` |
+//! | list_all | before_query | `ListQuery` | `query`, `page: None` |
+//! | list_all | after_query | `AllResult` | `result: Vec<Record>` |
 //! | show | before_query | `ShowQuery` | `query` |
 //! | show | after_query | `ShowResult` | `item` |
 //! | update, delete | before_query | `ItemQuery` | `query` |
@@ -17,7 +19,7 @@
 //! | delete | before_delete | `BeforeDelete` | `item` |
 //! | delete | after_delete | `AfterDelete` | `item` |
 //!
-//! `after_commit_event` receives the endpoint's last context: `AfterInsert`, `PageResult`,
+//! `after_commit_event` receives the endpoint's last context: `AfterInsert`, `PageResult`, `AllResult`,
 //! `ShowResult`, `AfterUpdate` or `AfterDelete`.
 
 mod delete;
@@ -33,7 +35,7 @@ pub use delete::{AfterDelete, BeforeDelete};
 pub use endpoint_info::{EndpointInfo, EndpointKind};
 pub use insert::{AfterInsert, BeforeInsert};
 pub use item::{FoundItem, ItemQuery};
-pub use list::{ListQuery, PageResult};
+pub use list::{AllResult, ListQuery, PageResult};
 pub use request::RequestCtx;
 pub use show::{ShowQuery, ShowResult};
 pub use update::{AfterUpdate, BeforeUpdate};

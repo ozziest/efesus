@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
 
-use super::shared::{Outcome, Step, reject_disabled_features, slot_steps, step};
+use super::shared::{NOT_ENABLED, Outcome, Step, reject_disabled_features, slot_steps, step};
 use crate::context::{ListQuery, RequestCtx};
 use crate::endpoints::Paginate;
 use crate::error::Halt;
@@ -19,23 +19,24 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Pagina
     let table = ctx.endpoint.table;
 
     step("query.parse");
-    reject_disabled_features(&ctx.req)?;
+    reject_disabled_features(&ctx.req, NOT_ENABLED)?;
     let page = PageRequest::parse(&ctx.req, cfg.per_page)?;
 
     step("query.base");
     let mut query = SelectQuery::new(table);
     query.order_by(table.primary_key, Order::Asc)?;
 
-    let ctx = ListQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query, page };
+    let ctx = ListQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query, page: Some(page) };
     let ctx = cfg.before_query.run(ctx).await?;
 
     step("query.paginate");
+    let page = ctx.page.ok_or_else(|| Halt::internal("a before_query hook set ctx.page to None on paginate"))?;
     let total = ctx.db.count(&ctx.query).await?;
-    let offset = ctx.page.offset()?;
+    let offset = page.offset()?;
     let mut rows_query = ctx.query.clone();
-    rows_query.limit(ctx.page.per_page).offset(offset);
+    rows_query.limit(page.per_page).offset(offset);
     let data = ctx.db.all(&rows_query).await?;
-    let result = Page { data, total, per_page: ctx.page.per_page, current_page: ctx.page.page, offset };
+    let result = Page { data, total, per_page: page.per_page, current_page: page.page, offset };
 
     let ctx = cfg.after_query.run(ctx.into_result(result)).await?;
 

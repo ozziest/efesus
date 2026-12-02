@@ -8,6 +8,7 @@
 mod delete;
 mod insert;
 mod item_write;
+mod list_all;
 mod paginate;
 mod patch;
 mod shared;
@@ -16,6 +17,7 @@ mod update;
 
 pub use delete::{delete, describe_delete};
 pub use insert::{describe_insert, insert};
+pub use list_all::{describe_list_all, list_all};
 pub use paginate::{describe_paginate, paginate};
 pub use patch::{describe_patch, patch};
 pub(crate) use shared::slot_steps;

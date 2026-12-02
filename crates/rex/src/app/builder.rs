@@ -4,7 +4,7 @@ use super::built::{BuiltApp, Runtime};
 use super::checks;
 use super::config::AppConfig;
 use super::conflicts::find_conflicts;
-use super::route::{Route, base_path, method_of};
+use super::route::{Route, base_path, shape_of};
 use super::version::Version;
 use crate::context::EndpointInfo;
 use crate::db::Database;
@@ -62,8 +62,8 @@ impl<S: Send + Sync + 'static> App<S> {
                 for endpoint in resource.endpoints {
                     let kind = endpoint.kind();
                     errors.extend(checks::endpoint(&format!("{at} · {}", kind.as_str()), resource.table, &endpoint));
-                    let (method, item) = method_of(kind);
-                    let path = if item { format!("{base}/{{{id_param}}}") } else { base.clone() };
+                    let shape = shape_of(kind);
+                    let (method, path) = (shape.method.clone(), shape.path(&base, id_param));
                     let info = EndpointInfo {
                         version: version.name,
                         resource: resource.path,

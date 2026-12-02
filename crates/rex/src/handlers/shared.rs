@@ -45,10 +45,13 @@ pub(crate) fn slot_steps<C: Detach>(slot: &Slot<C>) -> Vec<Step> {
 
 /// Query features that exist in the protocol but are not enabled on this endpoint (R5: closed
 /// by default). Using one is a 400 that names the parameter.
-const NOT_ENABLED: [&str; 5] = ["fields", "sort", "q", "with", "trashed"];
+pub(crate) const NOT_ENABLED: &[&str] = &["fields", "sort", "q", "with", "trashed"];
 
-pub(crate) fn reject_disabled_features(req: &Request) -> Result<(), Halt> {
-    match req.query_names().find(|name| NOT_ENABLED.contains(name)) {
+/// `NOT_ENABLED` plus the page parameters: list_all has no pages.
+pub(crate) const NOT_ENABLED_WITHOUT_PAGES: &[&str] = &["fields", "sort", "q", "with", "trashed", "page", "per_page"];
+
+pub(crate) fn reject_disabled_features(req: &Request, names: &[&str]) -> Result<(), Halt> {
+    match req.query_names().find(|name| names.contains(name)) {
         Some(name) => {
             Err(ApiError::bad_request(format!("The `{name}` parameter is not enabled on this endpoint.")).into())
         }

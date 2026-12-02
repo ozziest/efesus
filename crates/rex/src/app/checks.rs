@@ -55,7 +55,7 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
         }
-        EndpointDef::Paginate(_) | EndpointDef::Show(_) | EndpointDef::Delete(_) => {}
+        EndpointDef::Paginate(_) | EndpointDef::ListAll(_) | EndpointDef::Show(_) | EndpointDef::Delete(_) => {}
     }
     errors
 }

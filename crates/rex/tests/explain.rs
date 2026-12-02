@@ -8,8 +8,8 @@ use common::schema::{ddl, users};
 use rex::prelude::*;
 use rex::rules::required;
 use rex::{
-    AfterDelete, AfterInsert, AfterUpdate, BeforeDelete, BeforeInsert, BeforeUpdate, FoundItem, ItemQuery, ListQuery,
-    PageResult, ShowQuery, ShowResult,
+    AfterDelete, AfterInsert, AfterUpdate, AllResult, BeforeDelete, BeforeInsert, BeforeUpdate, FoundItem, ItemQuery,
+    ListQuery, PageResult, ShowQuery, ShowResult,
 };
 use serde_json::json;
 
@@ -29,6 +29,12 @@ async fn pr(ctx: PageResult<()>) -> HookResult<PageResult<()>> {
     Ok(ctx)
 }
 async fn pr_event(_: PageResult<()>) -> TaskResult {
+    Ok(())
+}
+async fn all_result(ctx: AllResult<()>) -> HookResult<AllResult<()>> {
+    Ok(ctx)
+}
+async fn all_event(_: AllResult<()>) -> TaskResult {
     Ok(())
 }
 async fn sq(ctx: ShowQuery<()>) -> HookResult<ShowQuery<()>> {
@@ -85,6 +91,7 @@ fn app(db: Database) -> rex::BuiltApp<()> {
                 .after_query_event(pr_event)
                 .after_commit_event(pr_event),
         )
+        .add(list_all().before_query_hook(lq).after_query_hook(all_result).after_commit_event(all_event))
         .add(show().transaction().before_query_hook(sq).after_query_hook(sr))
         .add(
             update()
@@ -138,6 +145,10 @@ async fn recorded_steps_equal_describe() {
 
         let r = client.get("/api/v1/users").await;
         assert_eq!(r.steps(), described(&app, "GET", "/api/v1/users"), "[{}] paginate", t.name);
+
+        let r = client.get("/api/v1/users/all").await;
+        assert_eq!(r.status, 200, "{}", r.text);
+        assert_eq!(r.steps(), described(&app, "GET", "/api/v1/users/all"), "[{}] list_all", t.name);
 
         let r = client.get("/api/v1/users/1").await;
         assert_eq!(r.steps(), described(&app, "GET", "/api/v1/users/{id}"), "[{}] show", t.name);

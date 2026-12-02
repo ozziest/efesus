@@ -73,6 +73,7 @@ async fn execute<S: Send + Sync + 'static>(
     match &route.endpoint {
         EndpointDef::Insert(cfg) => handlers::insert(ctx, cfg).await,
         EndpointDef::Paginate(cfg) => handlers::paginate(ctx, cfg).await,
+        EndpointDef::ListAll(cfg) => handlers::list_all(ctx, cfg).await,
         EndpointDef::Show(cfg) => handlers::show(ctx, cfg).await,
         EndpointDef::Update(cfg) => handlers::update(ctx, cfg).await,
         EndpointDef::Patch(cfg) => handlers::patch(ctx, cfg).await,

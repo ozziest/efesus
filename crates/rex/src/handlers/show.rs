@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 
-use super::shared::{Outcome, Step, find, item_query, parse_id, reject_disabled_features, slot_steps, step};
+use super::shared::{
+    NOT_ENABLED, Outcome, Step, find, item_query, parse_id, reject_disabled_features, slot_steps, step,
+};
 use crate::context::{RequestCtx, ShowQuery};
 use crate::endpoints::Show;
 use crate::error::Halt;
@@ -16,7 +18,7 @@ use crate::http::Response;
 /// 6. respond 200 with the item
 pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -> Result<Outcome, Halt> {
     step("query.parse");
-    reject_disabled_features(&ctx.req)?;
+    reject_disabled_features(&ctx.req, NOT_ENABLED)?;
 
     step("query.base");
     let id = parse_id(&ctx.req, &ctx.endpoint)?;

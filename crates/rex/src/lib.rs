@@ -35,11 +35,11 @@ pub mod value;
 
 pub use app::{App, AppConfig, BuiltApp, Resource, Version};
 pub use context::{
-    AfterDelete, AfterInsert, AfterUpdate, BeforeDelete, BeforeInsert, BeforeUpdate, EndpointInfo, EndpointKind,
-    FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ShowQuery, ShowResult,
+    AfterDelete, AfterInsert, AfterUpdate, AllResult, BeforeDelete, BeforeInsert, BeforeUpdate, EndpointInfo,
+    EndpointKind, FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ShowQuery, ShowResult,
 };
 pub use db::{Database, Db};
-pub use endpoints::{Delete, Endpoint, Insert, Paginate, Patch, Show, Update};
+pub use endpoints::{Delete, Endpoint, Insert, ListAll, Paginate, Patch, Show, Update};
 pub use error::{ApiError, BuildError, BuildErrors, Error, Halt, HookResult, TaskResult};
 
 /// Re-exported so projects do not need their own `serde_json` dependency for `json!`.

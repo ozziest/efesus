@@ -19,8 +19,10 @@ pub type Resource = rex::Resource<AppState>;
 // Endpoint builders (for preset return types).
 pub type Insert = rex::Insert<AppState>;
 pub type Paginate = rex::Paginate<AppState>;
+pub type ListAll = rex::ListAll<AppState>;
 pub type Show = rex::Show<AppState>;
 pub type Update = rex::Update<AppState>;
+pub type Patch = rex::Patch<AppState>;
 pub type Delete = rex::Delete<AppState>;
 
 // Middleware context, then hook contexts (one per slot).
@@ -29,6 +31,7 @@ pub type BeforeInsert = rex::BeforeInsert<AppState>;
 pub type AfterInsert = rex::AfterInsert<AppState>;
 pub type ListQuery = rex::ListQuery<AppState>;
 pub type PageResult = rex::PageResult<AppState>;
+pub type AllResult = rex::AllResult<AppState>;
 pub type ShowQuery = rex::ShowQuery<AppState>;
 pub type ShowResult = rex::ShowResult<AppState>;
 pub type ItemQuery = rex::ItemQuery<AppState>;

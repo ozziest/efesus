@@ -1,4 +1,4 @@
-use super::{Delete, Insert, Paginate, Patch, Show, Update};
+use super::{Delete, Insert, ListAll, Paginate, Patch, Show, Update};
 use crate::context::{EndpointKind, RequestCtx};
 use crate::hooks::Slot;
 
@@ -6,6 +6,7 @@ use crate::hooks::Slot;
 pub enum EndpointDef<S> {
     Insert(Insert<S>),
     Paginate(Paginate<S>),
+    ListAll(ListAll<S>),
     Show(Show<S>),
     Update(Update<S>),
     Patch(Patch<S>),
@@ -17,6 +18,7 @@ impl<S> EndpointDef<S> {
         match self {
             EndpointDef::Insert(_) => EndpointKind::Insert,
             EndpointDef::Paginate(_) => EndpointKind::Paginate,
+            EndpointDef::ListAll(_) => EndpointKind::ListAll,
             EndpointDef::Show(_) => EndpointKind::Show,
             EndpointDef::Update(_) => EndpointKind::Update,
             EndpointDef::Patch(_) => EndpointKind::Patch,
@@ -28,6 +30,7 @@ impl<S> EndpointDef<S> {
         match self {
             EndpointDef::Insert(e) => e.common.transaction,
             EndpointDef::Paginate(e) => e.common.transaction,
+            EndpointDef::ListAll(e) => e.common.transaction,
             EndpointDef::Show(e) => e.common.transaction,
             EndpointDef::Update(e) => e.common.transaction,
             EndpointDef::Patch(e) => e.common.transaction,
@@ -40,6 +43,7 @@ impl<S> EndpointDef<S> {
         match self {
             EndpointDef::Insert(e) => &e.common.middleware,
             EndpointDef::Paginate(e) => &e.common.middleware,
+            EndpointDef::ListAll(e) => &e.common.middleware,
             EndpointDef::Show(e) => &e.common.middleware,
             EndpointDef::Update(e) => &e.common.middleware,
             EndpointDef::Patch(e) => &e.common.middleware,
@@ -57,6 +61,12 @@ impl<S> From<Insert<S>> for EndpointDef<S> {
 impl<S> From<Paginate<S>> for EndpointDef<S> {
     fn from(e: Paginate<S>) -> Self {
         EndpointDef::Paginate(e)
+    }
+}
+
+impl<S> From<ListAll<S>> for EndpointDef<S> {
+    fn from(e: ListAll<S>) -> Self {
+        EndpointDef::ListAll(e)
     }
 }
 

@@ -15,15 +15,40 @@ pub(crate) struct Route<S> {
     pub endpoint: EndpointDef<S>,
 }
 
-/// `(method, is_item_route)` of each endpoint kind.
-pub(crate) fn method_of(kind: EndpointKind) -> (Method, bool) {
-    match kind {
-        EndpointKind::Insert => (Method::POST, false),
-        EndpointKind::Paginate => (Method::GET, false),
-        EndpointKind::Show => (Method::GET, true),
-        EndpointKind::Update => (Method::PUT, true),
-        EndpointKind::Patch => (Method::PATCH, true),
-        EndpointKind::Delete => (Method::DELETE, true),
+/// Method and path of each endpoint kind, relative to the resource base path.
+pub(crate) struct RouteShape {
+    pub method: Method,
+    /// Adds `/{id}`.
+    pub item: bool,
+    /// Adds a fixed segment after it, e.g. `all` → `/users/all`.
+    pub suffix: Option<&'static str>,
+}
+
+pub(crate) fn shape_of(kind: EndpointKind) -> RouteShape {
+    let (method, item, suffix) = match kind {
+        EndpointKind::Insert => (Method::POST, false, None),
+        EndpointKind::Paginate => (Method::GET, false, None),
+        EndpointKind::ListAll => (Method::GET, false, Some("all")),
+        EndpointKind::Show => (Method::GET, true, None),
+        EndpointKind::Update => (Method::PUT, true, None),
+        EndpointKind::Patch => (Method::PATCH, true, None),
+        EndpointKind::Delete => (Method::DELETE, true, None),
+    };
+    RouteShape { method, item, suffix }
+}
+
+impl RouteShape {
+    /// `base` + `/{id_param}` + `/suffix`.
+    pub(crate) fn path(&self, base: &str, id_param: &str) -> String {
+        let mut path = base.to_string();
+        if self.item {
+            path.push_str(&format!("/{{{id_param}}}"));
+        }
+        if let Some(suffix) = self.suffix {
+            path.push('/');
+            path.push_str(suffix);
+        }
+        path
     }
 }
 
@@ -44,6 +69,7 @@ pub(crate) fn handler_name(kind: EndpointKind) -> &'static str {
     match kind {
         EndpointKind::Insert => "rex::handlers::insert",
         EndpointKind::Paginate => "rex::handlers::paginate",
+        EndpointKind::ListAll => "rex::handlers::list_all",
         EndpointKind::Show => "rex::handlers::show",
         EndpointKind::Update => "rex::handlers::update",
         EndpointKind::Patch => "rex::handlers::patch",
@@ -60,5 +86,12 @@ mod tests {
         assert_eq!(base_path("api", "v1", "users"), "/api/v1/users");
         assert_eq!(base_path("", "v1", "users"), "/v1/users");
         assert_eq!(base_path("/api/", "v1", "users"), "/api/v1/users");
+    }
+
+    #[test]
+    fn shapes() {
+        assert_eq!(shape_of(EndpointKind::ListAll).path("/api/v1/users", "id"), "/api/v1/users/all");
+        assert_eq!(shape_of(EndpointKind::Show).path("/api/v1/users", "user_id"), "/api/v1/users/{user_id}");
+        assert_eq!(shape_of(EndpointKind::Insert).path("/api/v1/users", "id"), "/api/v1/users");
     }
 }
