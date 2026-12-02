@@ -13,6 +13,8 @@ pub(crate) struct Runtime<S> {
     pub db: Database,
     pub state: Arc<S>,
     pub config: AppConfig,
+    /// `App::layer(..)` calls, in order.
+    pub layers: Vec<super::layers::LayerFn>,
 }
 
 /// A checked application. Serve it, print its routes, or test it.

@@ -120,6 +120,18 @@ pub type BeforeInsert = rex::BeforeInsert<AppState>;
 // ... one alias per context type in section 7.2
 ```
 
+Global tower layers wrap the whole HTTP app, so they also run on 404s and custom routes. Add them
+on `App`; the last `.layer(..)` sees the request first:
+
+```rust
+App::new(config, db, state)
+    .layer(tower_http::cors::CorsLayer::permissive())      // your own tower-http dependency
+    .layer(tower_http::compression::CompressionLayer::new())
+```
+
+Use layers for HTTP concerns (CORS, compression, timeouts, request ids). Use Rex middlewares
+(section 7.7) for anything that needs `ctx.state`, the database or the route.
+
 `AppConfig` fields: `prefix` (`"api"`), `host` (`"localhost"`), `port` (`3000`),
 `powered_by_header` (`true`), `request_body_limit` (2 MiB, larger bodies get 413) and
 `steps_header` (`false`; in development it adds `x-rex-steps`).
@@ -844,7 +856,7 @@ These are planned but not built:
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
-  `App::layer`, `rex new` and `rex relations suggest`.
+  `rex new` and `rex relations suggest`.
 
 Rex has no built-in auth. Write a middleware (section 7.7).
 

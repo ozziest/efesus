@@ -40,7 +40,11 @@ pub(crate) fn router<S: Send + Sync + 'static>(routes: &[Arc<Route<S>>], runtime
     for (path, method_router) in by_path {
         router = router.route(&path, method_router.fallback(method_not_allowed));
     }
-    let router = router.fallback(not_found);
+    let mut router = router.fallback(not_found);
+    // Each call wraps the previous result: the last `App::layer(..)` sees the request first.
+    for layer in &runtime.layers {
+        router = layer(router);
+    }
     if runtime.config.powered_by_header { router.layer(axum::middleware::map_response(powered_by)) } else { router }
 }
 

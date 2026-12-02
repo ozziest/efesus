@@ -10,6 +10,7 @@ mod cli;
 mod config;
 mod conflicts;
 mod explain;
+mod layers;
 mod resource;
 mod route;
 mod version;

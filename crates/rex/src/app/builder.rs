@@ -1,10 +1,15 @@
+use std::convert::Infallible;
 use std::sync::Arc;
+
+use axum::response::IntoResponse;
+use tower::{Layer, Service};
 
 use super::assemble::Assembly;
 use super::built::{BuiltApp, Runtime};
 use super::checks;
 use super::config::AppConfig;
 use super::conflicts::find_conflicts;
+use super::layers::{LayerFn, layer_fn};
 use super::version::Version;
 use crate::db::Database;
 use crate::error::{BuildError, BuildErrors};
@@ -24,11 +29,12 @@ pub struct App<S> {
     state: S,
     versions: Vec<Version<S>>,
     routes: Vec<CustomRoute<S>>,
+    layers: Vec<LayerFn>,
 }
 
 impl<S: Send + Sync + 'static> App<S> {
     pub fn new(config: AppConfig, db: Database, state: S) -> Self {
-        Self { config, db, state, versions: Vec::new(), routes: Vec::new() }
+        Self { config, db, state, versions: Vec::new(), routes: Vec::new(), layers: Vec::new() }
     }
 
     pub fn version(mut self, version: Version<S>) -> Self {
@@ -39,6 +45,20 @@ impl<S: Send + Sync + 'static> App<S> {
     /// A custom route at an absolute path, outside every version: `.route(route::get("/health").handler(health))`.
     pub fn route(mut self, route: CustomRoute<S>) -> Self {
         self.routes.push(route);
+        self
+    }
+
+    /// A tower layer around the whole HTTP app (every request, 404s and custom routes included):
+    /// `.layer(tower_http::cors::CorsLayer::permissive())`. The last call runs first.
+    pub fn layer<L>(mut self, layer: L) -> Self
+    where
+        L: Layer<axum::routing::Route> + Clone + Send + Sync + 'static,
+        L::Service: Service<axum::extract::Request> + Clone + Send + Sync + 'static,
+        <L::Service as Service<axum::extract::Request>>::Response: IntoResponse + 'static,
+        <L::Service as Service<axum::extract::Request>>::Error: Into<Infallible> + 'static,
+        <L::Service as Service<axum::extract::Request>>::Future: Send + 'static,
+    {
+        self.layers.push(layer_fn(layer));
         self
     }
 
@@ -82,7 +102,7 @@ impl<S: Send + Sync + 'static> App<S> {
         if !errors.is_empty() {
             return Err(BuildErrors(errors));
         }
-        let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config };
+        let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config, layers: self.layers };
         Ok(BuiltApp::new(routes, runtime))
     }
 }
