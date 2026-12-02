@@ -3,6 +3,7 @@ use axum::http::Method;
 use crate::context::{EndpointInfo, EndpointKind, RequestCtx};
 use crate::endpoints::EndpointDef;
 use crate::hooks::Slot;
+use crate::parents::Parent;
 
 /// One built route: method + path pattern + the endpoint config its handler reads.
 pub(crate) struct Route<S> {
@@ -53,10 +54,16 @@ impl RouteShape {
     }
 }
 
-/// `/{prefix}/{version}/{resource}`, without empty segments.
-pub(crate) fn base_path(prefix: &str, version: &str, resource: &str) -> String {
+/// `/{prefix}/{version}/{parent}/{param}/../{resource}`, without empty segments.
+pub(crate) fn base_path(prefix: &str, version: &str, parents: &[Parent], resource: &str) -> String {
+    let mut segments: Vec<String> = vec![prefix.to_string(), version.to_string()];
+    for parent in parents {
+        segments.push(parent.segment.to_string());
+        segments.push(format!("{{{}}}", parent.param.unwrap_or("missing_param")));
+    }
+    segments.push(resource.to_string());
     let mut path = String::new();
-    for segment in [prefix, version, resource] {
+    for segment in &segments {
         let segment = segment.trim_matches('/');
         if !segment.is_empty() {
             path.push('/');
@@ -85,9 +92,9 @@ mod tests {
 
     #[test]
     fn joins_segments() {
-        assert_eq!(base_path("api", "v1", "users"), "/api/v1/users");
-        assert_eq!(base_path("", "v1", "users"), "/v1/users");
-        assert_eq!(base_path("/api/", "v1", "users"), "/api/v1/users");
+        assert_eq!(base_path("api", "v1", &[], "users"), "/api/v1/users");
+        assert_eq!(base_path("", "v1", &[], "users"), "/v1/users");
+        assert_eq!(base_path("/api/", "v1", &[], "users"), "/api/v1/users");
     }
 
     #[test]

@@ -17,6 +17,11 @@ pub fn new_post() -> Form {
     Form::new().fillable([posts::USER_ID, posts::TITLE, posts::BODY, posts::PUBLISHED]).validate(rules::new_post())
 }
 
+/// A post created under `/users/{user_id}/posts`: the URL sets `user_id`, so it is not fillable.
+pub fn user_post() -> Form {
+    Form::new().fillable([posts::TITLE, posts::BODY, posts::PUBLISHED]).validate(rules::post())
+}
+
 pub fn post_update() -> Form {
     Form::new().fillable([posts::TITLE, posts::BODY, posts::PUBLISHED]).validate(rules::post())
 }

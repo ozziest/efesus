@@ -49,6 +49,7 @@ my-api/
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
         ├── users.rs            # pub fn resource() -> Resource
+        ├── user_posts.rs       # a nested resource: /users/{user_id}/posts
         └── hooks/users.rs      # business logic
 ```
 
@@ -247,11 +248,12 @@ them:
 - `Resource::id_param("user_id")` renames the `{id}` path parameter.
 - `Resource::middleware(f)` runs `f` first on every endpoint (section 7.7).
 - `Resource::soft_delete(DELETED_AT)` turns on soft delete (section 6.3).
+- `Resource::under(Parent::new(..))` nests the resource under a parent (section 6.4).
 
 ### 6.2 Handler flows (`rex::handlers::*`; the steps `--explain` prints and `x-rex-steps` records)
 
 ```
-insert:   form.fillable → form.validate → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
+insert:   [parents.check] → form.fillable → form.validate → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
 paginate: query.parse → query.base → ▸before_query → query.paginate → ▸after_query → 200
 list_all: query.parse → query.base → ▸before_query → query.all → ▸after_query → 200
 show:     query.parse → query.base → ▸before_query → query.find(404) → ▸after_query → 200
@@ -260,6 +262,7 @@ update:   query.base → ▸before_query → query.find(404) → ▸after_query 
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
 force_delete: same as delete; query.base includes soft-deleted rows and action.delete is always a DELETE
+          (every handler of a nested resource starts with parents.check)
 wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … handler …
           → [transaction.commit | transaction.rollback] → after_commit events
 ```
@@ -298,6 +301,41 @@ Resource::new("posts", &posts::TABLE)
 - Do not put the soft delete column in `fillable`; clients could hide or restore rows.
 - A soft-deleted row still exists, so foreign keys still point at it (golden
   `refuse_if_user_has_posts` counts deleted posts on purpose).
+
+### 6.4 Nested resources: `.under(Parent)`
+
+```rust
+// src/v1/user_posts.rs → /api/v1/users/{user_id}/posts and /api/v1/users/{user_id}/posts/{id}
+Resource::new("posts", &posts::TABLE)
+    .under(Parent::new("users", users::ID).param("user_id").link(posts::USER_ID))
+    .add(insert().form(forms::user_post()))        // user_post() does NOT have user_id
+    .add(paginate())
+```
+
+`Parent::new(segment, parent_key).param(name).link(column_of_next_level)`. `param` and `link`
+are required (`REX-E018`). Every endpoint of the resource then does three things:
+
+1. `parents.check` (first handler step, after middlewares): `users.id = {user_id}` must exist,
+   or the response is `404 {"error":"The item is not found on users."}`. A non-numeric id for
+   a numeric key returns `400 Unacceptable parameter`.
+2. `query.base` adds `posts.user_id = {user_id}`: another user's post is a 404 on show, update,
+   patch and delete, and is not listed.
+3. Insert sets `posts.user_id` from the URL (`form.bind_parent`).
+
+- The link column must not be fillable or have rules on a write endpoint of the nested
+  resource (`REX-E019`). Use a separate `Form` without it.
+- Several levels: call `.under(..)` once per level, outermost first. Each inner parent must
+  belong to the outer one (`posts.user_id = {user_id}` is checked too).
+  ```rust
+  .under(Parent::new("users", users::ID).param("user_id").link(posts::USER_ID))
+  .under(Parent::new("posts", posts::ID).param("post_id").link(comments::POST_ID).soft_delete(posts::DELETED_AT))
+  ```
+- `Parent::from_relation(USER_POSTS, "users").param("user_id")` takes the key and link from a
+  relation.
+- `.soft_delete(col)` on a `Parent` turns a soft-deleted parent into a 404.
+- Hooks read the parent id with `ctx.req.param("user_id")`. The parent row is not in the context;
+  query it if you need it.
+- The same table can be published at the top level and nested; these are two `Resource`s.
 
 ---
 
@@ -560,7 +598,8 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 | Situation | Response |
 |---|---|
 | validation, type or reference error | `400 {"errors": {field: [..]}}` |
-| bad id | `400 {"error":"Unacceptable parameter: <raw>"}` |
+| bad id (item or parent) | `400 {"error":"Unacceptable parameter: <raw>"}` |
+| missing parent (nested resource) | `404 {"error":"The item is not found on <parent table>."}` |
 | row missing (or filtered by a hook) | `404 {"error":"The item is not found on <table>."}` |
 | unknown URL | `404 {"error":"Resource not found"}` |
 | wrong method on a known path | `405 {"error":"Method not allowed"}` |
@@ -579,7 +618,9 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 | REX-E011 | validation rule on a column that is not fillable |
 | REX-E013 | `force_delete` on a resource without `soft_delete` |
 | REX-E016 | timestamps/touch column is not a Timestamp |
-| REX-E017 | soft_delete column is not a nullable Timestamp |
+| REX-E017 | soft_delete column (resource or parent) is not a nullable Timestamp |
+| REX-E018 | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
+| REX-E019 | nested resource: the parent link column is fillable or has rules |
 | REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
 
@@ -616,7 +657,7 @@ These are planned but not built:
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
 - **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `with_trashed`/`?trashed=true`, `.under(Parent)`, `View`/hidden fields.
+- **Resource features:** `with_trashed`/`?trashed=true`, `View`/hidden fields.
 - **Relations:** only `check_references` uses them; include (`with`) and related filters do not
   exist yet.
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,

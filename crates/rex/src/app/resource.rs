@@ -1,6 +1,7 @@
 use crate::context::RequestCtx;
 use crate::endpoints::EndpointDef;
 use crate::hooks::{Hook, Slot};
+use crate::parents::Parent;
 use crate::schema::{Column, Table};
 
 /// Publishes one table at one path. It creates no route by itself; each `.add(..)` adds one.
@@ -16,6 +17,7 @@ pub struct Resource<S> {
     pub(crate) table: &'static Table,
     pub(crate) id_param: Option<&'static str>,
     pub(crate) soft_delete: Option<Column>,
+    pub(crate) parents: Vec<Parent>,
     pub(crate) middleware: Slot<RequestCtx<S>>,
     pub(crate) endpoints: Vec<EndpointDef<S>>,
 }
@@ -28,6 +30,7 @@ impl<S: Send + Sync + 'static> Resource<S> {
             table,
             id_param: None,
             soft_delete: None,
+            parents: Vec::new(),
             middleware: Slot::new("middleware"),
             endpoints: Vec::new(),
         }
@@ -36,6 +39,20 @@ impl<S: Send + Sync + 'static> Resource<S> {
     /// Name of the item path parameter. Default: the primary key column name.
     pub fn id_param(mut self, name: &'static str) -> Self {
         self.id_param = Some(name);
+        self
+    }
+
+    /// Nests the resource under a parent: `/users/{user_id}/posts`. Call it once per level,
+    /// outermost first. Every endpoint then checks the parent (404), filters on the link column,
+    /// and insert sets the link column from the URL. The link column must not be fillable
+    /// (`REX-E019`): the URL decides it.
+    ///
+    /// ```ignore
+    /// Resource::new("posts", &posts::TABLE)
+    ///     .under(Parent::new("users", users::ID).param("user_id").link(posts::USER_ID))
+    /// ```
+    pub fn under(mut self, parent: Parent) -> Self {
+        self.parents.push(parent);
         self
     }
 

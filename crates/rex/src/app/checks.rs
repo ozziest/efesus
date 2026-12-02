@@ -4,6 +4,7 @@ use crate::context::EndpointKind;
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
+use crate::parents::Parent;
 use crate::schema::{Column, ColumnType, Relation, RelationKind, Table};
 
 /// REX-E001: version names must be non-empty and alphanumeric.
@@ -169,5 +170,100 @@ pub(crate) fn needs_soft_delete(at: &str, kind: EndpointKind, soft_delete: Optio
         at,
         "force_delete needs soft delete, but this resource has none: `delete` already deletes the row.",
         "add `.soft_delete(DELETED_AT)` to the resource, or remove force_delete.",
+    ))
+}
+
+/// REX-E018 / REX-E010 / REX-E017: each `.under(..)` level is complete and its columns fit.
+pub(crate) fn parents(at: &str, table: &Table, parents: &[Parent], id_param: &str) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    let mut params: Vec<&str> = vec![id_param];
+    for (i, parent) in parents.iter().enumerate() {
+        let level = format!("under(Parent::new(\"{}\", {}))", parent.segment, parent.key.qualified());
+        let incomplete = |what: &str, fix: String| BuildError::new("REX-E018", at, format!("{level}: {what}"), fix);
+        let segment_ok = !parent.segment.is_empty()
+            && parent.segment.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !segment_ok {
+            errors.push(incomplete(
+                "the segment must be one URL segment (letters, digits, `_`, `-`).",
+                "e.g. \"users\".".into(),
+            ));
+        }
+        match parent.param {
+            None => errors.push(incomplete(
+                "no path parameter name.",
+                format!("add .param(\"{}_id\") (any name you choose).", parent.segment),
+            )),
+            Some(param) if param.is_empty() || !param.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => errors
+                .push(incomplete(
+                    &format!("param `{param}` must be letters, digits and `_`."),
+                    "e.g. .param(\"user_id\").".into(),
+                )),
+            Some(param) if params.contains(&param) => errors.push(incomplete(
+                &format!("param `{param}` is used twice in this path."),
+                "give every level (and Resource::id_param) its own name.".into(),
+            )),
+            Some(param) => params.push(param),
+        }
+        // The link column lives in the next level: the next parent's table, or the resource's.
+        let next_table = parents.get(i + 1).map(|p| p.key.table).unwrap_or(table.name);
+        match parent.link {
+            None => errors.push(incomplete(
+                "no link column.",
+                format!("add .link(<{next_table} column that holds {}>).", parent.key.qualified()),
+            )),
+            Some(link) if link.table != next_table => errors.push(BuildError::new(
+                "REX-E010",
+                at,
+                format!("{level}: link {} does not belong to table {next_table}.", link.qualified()),
+                format!("use the {next_table} column that holds {}.", parent.key.qualified()),
+            )),
+            Some(_) => {}
+        }
+        if let Some(column) = parent.soft_delete {
+            let fits = column.table == parent.key.table && column.ty == ColumnType::Timestamp && column.nullable;
+            if !fits {
+                errors.push(BuildError::new(
+                    "REX-E017",
+                    at,
+                    format!(
+                        "{level}: soft_delete {} must be a nullable timestamp of {}.",
+                        column.qualified(),
+                        parent.key.table
+                    ),
+                    format!("use {}'s deleted_at column.", parent.key.table),
+                ));
+            }
+        }
+    }
+    errors
+}
+
+/// REX-E019: in a nested resource the URL decides the link column, so a write endpoint must not
+/// accept it from the body (it would be overwritten on insert and could move a row to another
+/// parent on update).
+pub(crate) fn link_not_writable<S>(at: &str, endpoint: &EndpointDef<S>, parents: &[Parent]) -> Option<BuildError> {
+    let link = parents.last()?.link?;
+    let form = match endpoint {
+        EndpointDef::Insert(e) => &e.form,
+        EndpointDef::Update(e) => &e.form,
+        EndpointDef::Patch(e) => &e.form,
+        _ => return None,
+    };
+    let fillable = form.fillable_columns().contains(&link);
+    let has_rules = form.rules().is_some_and(|r| r.columns().any(|c| c == link));
+    if !fillable && !has_rules {
+        return None;
+    }
+    Some(BuildError::new(
+        "REX-E019",
+        at,
+        format!(
+            "{} is the parent link of this nested resource; the URL sets it, so it must not be fillable or validated.",
+            link.qualified()
+        ),
+        format!(
+            "remove {} from .fillable([..]) and its rules (use a separate Form for the nested resource).",
+            link.name
+        ),
     ))
 }

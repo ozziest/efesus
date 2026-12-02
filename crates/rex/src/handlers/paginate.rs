@@ -1,7 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, NOT_ENABLED, Outcome, Step, base_detail, base_query, reject_disabled_features, slot_steps, step,
+    Deleted, NOT_ENABLED, Outcome, Step, base_detail, base_query, check_parents, parents_steps,
+    reject_disabled_features, slot_steps, step,
 };
 use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::Paginate;
@@ -11,8 +12,9 @@ use crate::query::{Order, Page, PageRequest};
 
 /// `GET /{path}`
 ///
+/// 0. `parents.check`   [Resource::under] → 404
 /// 1. `query.parse`     page, per_page [.per_page]; disabled features → 400
-/// 2. `query.base`      FROM table [WHERE deleted_at IS NULL] ORDER BY pk
+/// 2. `query.base`      FROM table [WHERE parent link AND deleted_at IS NULL] ORDER BY pk
 /// 3. ▸ before_query    ctx: ListQuery
 /// 4. `query.paginate`  COUNT(*) + LIMIT/OFFSET
 /// 5. ▸ after_query     ctx: PageResult
@@ -20,12 +22,14 @@ use crate::query::{Order, Page, PageRequest};
 pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Paginate<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
+    let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
+
     step("query.parse");
     reject_disabled_features(&ctx.req, NOT_ENABLED)?;
     let page = PageRequest::parse(&ctx.req, cfg.per_page)?;
 
     step("query.base");
-    let mut query = base_query(&ctx.endpoint, Deleted::Hidden)?;
+    let mut query = base_query(&ctx.endpoint, Deleted::Hidden, parent.as_ref())?;
     query.order_by(table.primary_key, Order::Asc)?;
 
     let ctx = ListQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query, page: Some(page) };
@@ -54,8 +58,11 @@ pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>, info: &End
         Some(p) => format!("per_page {}..={} (default {})", p.min, p.max, p.default),
         None => "per_page fixed at 10".to_string(),
     };
-    let base = format!("{} ORDER BY pk ASC", base_detail(info, Deleted::Hidden, &[]));
-    let mut steps = vec![Step::new("query.parse", format!("page, {per_page}")), Step::new("query.base", base.trim())];
+    let parents = &cfg.common.parents;
+    let base = format!("{} ORDER BY pk ASC", base_detail(info, Deleted::Hidden, parents, &[]));
+    let mut steps = parents_steps(parents);
+    steps.push(Step::new("query.parse", format!("page, {per_page}")));
+    steps.push(Step::new("query.base", base.trim()));
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.paginate", "COUNT(*) + LIMIT/OFFSET"));
     steps.extend(slot_steps(&cfg.after_query));

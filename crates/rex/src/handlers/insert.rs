@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
 
-use super::shared::{Outcome, Step, columns_list, slot_steps, step};
+use super::shared::{Outcome, Step, check_parents, columns_list, parents_steps, slot_steps, step};
 use crate::context::{BeforeInsert, EndpointInfo, RequestCtx};
 use crate::endpoints::Insert;
 use crate::error::Halt;
@@ -10,8 +10,10 @@ use crate::query::write;
 
 /// `POST /{path}`
 ///
+/// 0. `parents.check`   [Resource::under] → 404
 /// 1. `form.fillable`   body → form, only fillable keys
 /// 2. `form.validate`   rules + column types → 400 `{ errors }`
+///    `form.bind_parent` [Resource::under] form[link] = URL value
 /// 3. `form.references` [.check_references] → 400 `{ errors }`
 /// 4. `form.timestamps` [.timestamps]
 /// 5. ▸ before_insert   ctx: BeforeInsert
@@ -21,11 +23,18 @@ use crate::query::write;
 pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
+    let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
+
     step("form.fillable");
     let mut form = form::pick(ctx.req.body(), cfg.form.fillable_columns())?;
 
     step("form.validate");
     form::validate(table, cfg.form.rules(), &form)?;
+
+    if let Some(link) = parent {
+        step("form.bind_parent");
+        form.set(link.column, link.value);
+    }
 
     if !cfg.references.is_empty() {
         step("form.references");
@@ -55,10 +64,15 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
 
 /// The steps of `insert` for this config, in order.
 pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &EndpointInfo) -> Vec<Step> {
-    let mut steps = vec![
-        Step::new("form.fillable", columns_list(cfg.form.fillable_columns())),
-        Step::new("form.validate", validate_detail(cfg.form.rules())),
-    ];
+    let parents = &cfg.common.parents;
+    let mut steps = parents_steps(parents);
+    steps.push(Step::new("form.fillable", columns_list(cfg.form.fillable_columns())));
+    steps.push(Step::new("form.validate", validate_detail(cfg.form.rules())));
+    if let Some(parent) = parents.last()
+        && let (Some(link), Some(param)) = (parent.link, parent.param)
+    {
+        steps.push(Step::new("form.bind_parent", format!("{} = {{{param}}}", link.qualified())));
+    }
     if !cfg.references.is_empty() {
         steps.push(Step::new("form.references", references_detail(&cfg.references)));
     }

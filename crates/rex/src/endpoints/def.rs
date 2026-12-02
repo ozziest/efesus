@@ -41,6 +41,21 @@ impl<S> EndpointDef<S> {
         }
     }
 
+    /// Gives the endpoint its resource's parents (called by `App::build()`).
+    pub(crate) fn set_parents(&mut self, parents: &[crate::parents::Parent]) {
+        let target = match self {
+            EndpointDef::Insert(e) => &mut e.common.parents,
+            EndpointDef::Paginate(e) => &mut e.common.parents,
+            EndpointDef::ListAll(e) => &mut e.common.parents,
+            EndpointDef::Show(e) => &mut e.common.parents,
+            EndpointDef::Update(e) => &mut e.common.parents,
+            EndpointDef::Patch(e) => &mut e.common.parents,
+            EndpointDef::Delete(e) => &mut e.common.parents,
+            EndpointDef::ForceDelete(e) => &mut e.common.parents,
+        };
+        *target = parents.to_vec();
+    }
+
     /// The endpoint's own middlewares (the resource's run before these).
     pub fn middleware(&self) -> &Slot<RequestCtx<S>> {
         match self {

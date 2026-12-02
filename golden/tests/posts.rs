@@ -79,3 +79,19 @@ async fn deleted_posts_disappear_until_forced_out() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_users_posts_live_under_the_user() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        let path = format!("/api/v1/users/{ada}/posts");
+        let r =
+            env.client.post(&path, json!({ "title": "Mine", "body": "...", "published": true, "user_id": 999 })).await;
+        assert_eq!((r.status, &r.body["user_id"]), (201, &json!(ada)), "[{}] {}", env.backend, r.text);
+
+        let list = env.client.get(&path).await;
+        assert_eq!(list.body["pagination"]["total"], 1, "[{}]", env.backend);
+        assert_eq!(env.client.get("/api/v1/users/999/posts").await.status, 404, "[{}]", env.backend);
+    })
+    .await;
+}

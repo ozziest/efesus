@@ -5,7 +5,8 @@ use axum::http::StatusCode;
 
 use super::insert::{references_detail, validate_detail};
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, columns_list, find, item_query, parse_id, pk_value, slot_steps, step,
+    Deleted, Outcome, Step, base_detail, check_parents, columns_list, find, item_query, parents_steps, parse_id,
+    pk_value, slot_steps, step,
 };
 use crate::context::{AfterUpdate, BeforeUpdate, EndpointInfo, FoundItem, ItemQuery, RequestCtx};
 use crate::endpoints::EndpointCommon;
@@ -41,9 +42,11 @@ pub(crate) struct ItemWrite<'a, S> {
 pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemWrite<'_, S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
+    let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
+
     step("query.base");
     let id = parse_id(&ctx.req, &ctx.endpoint)?;
-    let query = item_query(&ctx.endpoint, id, Deleted::Hidden)?;
+    let query = item_query(&ctx.endpoint, id, Deleted::Hidden, parent.as_ref())?;
 
     let ctx = ItemQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query };
     let ctx = cfg.before_query.run(ctx).await?;
@@ -91,7 +94,9 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemW
 }
 
 pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &EndpointInfo) -> Vec<Step> {
-    let mut steps = vec![Step::new("query.base", base_detail(info, Deleted::Hidden, &["pk = {id}"]))];
+    let parents = &cfg.common.parents;
+    let mut steps = parents_steps(parents);
+    steps.push(Step::new("query.base", base_detail(info, Deleted::Hidden, parents, &["pk = {id}"])));
     steps.extend(slot_steps(cfg.before_query));
     steps.push(Step::new("query.find", "LIMIT 1 → 404"));
     steps.extend(slot_steps(cfg.after_query));

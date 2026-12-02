@@ -24,6 +24,7 @@ pub mod handlers;
 pub mod hooks;
 pub mod http;
 pub mod logging;
+pub mod parents;
 pub mod prelude;
 pub mod query;
 pub mod record;

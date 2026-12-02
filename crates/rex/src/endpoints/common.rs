@@ -1,16 +1,24 @@
 use crate::context::RequestCtx;
 use crate::hooks::{CommitEvents, Detach, Event, Hook, Slot};
+use crate::parents::Parent;
 
 /// Settings every endpoint type has. `S` is the app state, `F` the endpoint's last context.
 pub struct EndpointCommon<S, F> {
     pub(crate) transaction: bool,
+    /// Copied from `Resource::under(..)` by `App::build()`; not set on the endpoint.
+    pub(crate) parents: Vec<Parent>,
     pub(crate) middleware: Slot<RequestCtx<S>>,
     pub(crate) commit_events: CommitEvents<F>,
 }
 
 impl<S: Send + Sync + 'static, F> Default for EndpointCommon<S, F> {
     fn default() -> Self {
-        Self { transaction: false, middleware: Slot::new("middleware"), commit_events: CommitEvents::default() }
+        Self {
+            transaction: false,
+            parents: Vec::new(),
+            middleware: Slot::new("middleware"),
+            commit_events: CommitEvents::default(),
+        }
     }
 }
 

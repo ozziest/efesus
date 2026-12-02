@@ -57,14 +57,17 @@ impl<S: Send + Sync + 'static> App<S> {
                 let at = format!("{} · {}", version.name, resource.path);
                 errors.extend(checks::resource_path(&at, resource.path));
                 errors.extend(checks::soft_delete_column(&at, resource.table, resource.soft_delete));
-                let base = base_path(&self.config.prefix, version.name, resource.path);
+                let base = base_path(&self.config.prefix, version.name, &resource.parents, resource.path);
                 let id_param = resource.id_param.unwrap_or(resource.table.primary_key.name);
+                errors.extend(checks::parents(&at, resource.table, &resource.parents, id_param));
 
-                for endpoint in resource.endpoints {
+                for mut endpoint in resource.endpoints {
+                    endpoint.set_parents(&resource.parents);
                     let kind = endpoint.kind();
                     let endpoint_at = format!("{at} · {}", kind.as_str());
                     errors.extend(checks::endpoint(&endpoint_at, resource.table, &endpoint));
                     errors.extend(checks::needs_soft_delete(&endpoint_at, kind, resource.soft_delete));
+                    errors.extend(checks::link_not_writable(&endpoint_at, &endpoint, &resource.parents));
                     let shape = shape_of(kind);
                     let (method, path) = (shape.method.clone(), shape.path(&base, id_param));
                     let info = EndpointInfo {

@@ -23,7 +23,7 @@ pub use insert::{describe_insert, insert};
 pub use list_all::{describe_list_all, list_all};
 pub use paginate::{describe_paginate, paginate};
 pub use patch::{describe_patch, patch};
-pub(crate) use shared::slot_steps;
 pub use shared::{Outcome, Step};
+pub(crate) use shared::{parse_param, slot_steps};
 pub use show::{describe_show, show};
 pub use update::{describe_update, update};

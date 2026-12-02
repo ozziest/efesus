@@ -7,9 +7,10 @@ use crate::db::Db;
 use crate::error::{ApiError, Halt};
 use crate::hooks::{Deferred, Detach, Slot};
 use crate::http::{Request, Response};
+use crate::parents::{self, Parent, ParentLink};
 use crate::query::SelectQuery;
 use crate::record::Record;
-use crate::schema::{ColumnType, Table};
+use crate::schema::{Column, ColumnType, Table};
 use crate::trace;
 use crate::value::{SqlValue, to_typed};
 
@@ -62,16 +63,18 @@ pub(crate) fn reject_disabled_features(req: &Request, names: &[&str]) -> Result<
 /// Reads the item id from the path and checks it against the primary key type.
 /// `abc` for a numeric key → `400 { "error": "Unacceptable parameter: abc" }`.
 pub(crate) fn parse_id(req: &Request, endpoint: &EndpointInfo) -> Result<Value, Halt> {
-    let pk = endpoint.table.primary_key;
-    let raw = req
-        .param(endpoint.id_param)
-        .ok_or_else(|| Halt::internal(format!("route has no `{}` path parameter", endpoint.id_param)))?;
+    parse_param(req, endpoint.id_param, endpoint.table.primary_key)
+}
+
+/// Reads path parameter `name` as a value of `column`'s type (numbers for integer columns).
+pub(crate) fn parse_param(req: &Request, name: &str, column: Column) -> Result<Value, Halt> {
+    let raw = req.param(name).ok_or_else(|| Halt::internal(format!("route has no `{name}` path parameter")))?;
     let unacceptable = || Halt::from(ApiError::bad_request(format!("Unacceptable parameter: {raw}")));
-    let value = match pk.ty {
+    let value = match column.ty {
         ColumnType::Integer | ColumnType::BigInt => Value::from(raw.parse::<i64>().map_err(|_| unacceptable())?),
         _ => Value::from(raw),
     };
-    to_typed(pk, &value).map_err(|_| unacceptable())?;
+    to_typed(column, &value).map_err(|_| unacceptable())?;
     Ok(value)
 }
 
@@ -84,10 +87,18 @@ pub(crate) enum Deleted {
     Included,
 }
 
-/// `SELECT .. FROM table`, plus `deleted_at IS NULL` when the resource has soft delete and
-/// `deleted` is `Hidden`. Hooks add their conditions to this query; they cannot remove these.
-pub(crate) fn base_query(endpoint: &EndpointInfo, deleted: Deleted) -> Result<SelectQuery, Halt> {
+/// `SELECT .. FROM table`, plus the parent link (`user_id = {user_id}`) of a nested resource,
+/// plus `deleted_at IS NULL` when the resource has soft delete and `deleted` is `Hidden`.
+/// Hooks add their conditions to this query; they cannot remove these.
+pub(crate) fn base_query(
+    endpoint: &EndpointInfo,
+    deleted: Deleted,
+    parent: Option<&ParentLink>,
+) -> Result<SelectQuery, Halt> {
     let mut query = SelectQuery::new(endpoint.table);
+    if let Some(link) = parent {
+        query.where_eq(link.column, link.value.clone())?;
+    }
     if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
         query.where_null(column)?;
     }
@@ -95,19 +106,48 @@ pub(crate) fn base_query(endpoint: &EndpointInfo, deleted: Deleted) -> Result<Se
 }
 
 /// `base_query` + `WHERE pk = id`
-pub(crate) fn item_query(endpoint: &EndpointInfo, id: Value, deleted: Deleted) -> Result<SelectQuery, Halt> {
-    let mut query = base_query(endpoint, deleted)?;
+pub(crate) fn item_query(
+    endpoint: &EndpointInfo,
+    id: Value,
+    deleted: Deleted,
+    parent: Option<&ParentLink>,
+) -> Result<SelectQuery, Halt> {
+    let mut query = base_query(endpoint, deleted, parent)?;
     query.where_eq(endpoint.table.primary_key, id)?;
     Ok(query)
 }
 
-/// `--explain` detail of `base_query`, e.g. `WHERE pk = {id} AND deleted_at IS NULL`.
-pub(crate) fn base_detail(endpoint: &EndpointInfo, deleted: Deleted, conditions: &[&str]) -> String {
+/// `--explain` detail of `base_query`, e.g. `WHERE pk = {id} AND user_id = {user_id} AND deleted_at IS NULL`.
+pub(crate) fn base_detail(
+    endpoint: &EndpointInfo,
+    deleted: Deleted,
+    parents: &[Parent],
+    conditions: &[&str],
+) -> String {
     let mut parts: Vec<String> = conditions.iter().map(|c| c.to_string()).collect();
+    if let Some(parent) = parents.last()
+        && let (Some(link), Some(param)) = (parent.link, parent.param)
+    {
+        parts.push(format!("{} = {{{param}}}", link.name));
+    }
     if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
         parts.push(format!("{} IS NULL", column.name));
     }
     if parts.is_empty() { String::new() } else { format!("WHERE {}", parts.join(" AND ")) }
+}
+
+/// Step `parents.check` of a nested resource (nothing for a top-level one).
+pub(crate) async fn check_parents(db: &Db, req: &Request, parents: &[Parent]) -> Result<Option<ParentLink>, Halt> {
+    if parents.is_empty() {
+        return Ok(None);
+    }
+    step("parents.check");
+    parents::check(db, req, parents).await
+}
+
+/// `--explain` lines of `check_parents`.
+pub(crate) fn parents_steps(parents: &[Parent]) -> Vec<Step> {
+    if parents.is_empty() { Vec::new() } else { vec![Step::new("parents.check", parents::describe(parents))] }
 }
 
 /// The first row of `query`, or `404 "The item is not found on <table>."`.
