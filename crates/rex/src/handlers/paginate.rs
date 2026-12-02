@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, NOT_ENABLED, Outcome, Step, base_detail, base_query, check_parents, parents_steps,
-    reject_disabled_features, slot_steps, step,
+    Deleted, NOT_ENABLED, Outcome, Step, base_detail, base_query, check_parents, parents_steps, present_all,
+    reject_disabled_features, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::Paginate;
@@ -18,7 +18,8 @@ use crate::query::{Order, Page, PageRequest};
 /// 3. ▸ before_query    ctx: ListQuery
 /// 4. `query.paginate`  COUNT(*) + LIMIT/OFFSET
 /// 5. ▸ after_query     ctx: PageResult
-/// 6. respond 200 `{ data, pagination }`
+/// 6. `view`            [.view | Resource::view | Version::map_records]
+/// 7. respond 200 `{ data, pagination }`
 pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Paginate<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
@@ -46,8 +47,9 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Pagina
 
     let ctx = cfg.after_query.run(ctx.into_result(result)).await?;
 
+    let page = Page { data: present_all(&cfg.common.presenter, &ctx.result.data, &ctx.req)?, ..ctx.result.clone() };
     Ok(Outcome {
-        response: Response::json(StatusCode::OK, ctx.result.to_json()),
+        response: Response::json(StatusCode::OK, page.to_json()),
         after_commit: cfg.common.commit_events.defer(&ctx),
     })
 }
@@ -66,5 +68,6 @@ pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>, info: &End
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.paginate", "COUNT(*) + LIMIT/OFFSET"));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(view_steps(&cfg.common.presenter));
     steps
 }

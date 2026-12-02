@@ -9,6 +9,7 @@ use super::version::Version;
 use crate::context::EndpointInfo;
 use crate::db::Database;
 use crate::error::{BuildError, BuildErrors};
+use crate::view::Presenter;
 
 /// The application. `S` is your `AppState` (use `()` if you have none).
 ///
@@ -64,6 +65,21 @@ impl<S: Send + Sync + 'static> App<S> {
                 for mut endpoint in resource.endpoints {
                     endpoint.set_parents(&resource.parents);
                     let kind = endpoint.kind();
+                    let presenter = Presenter {
+                        view: endpoint.view().or(resource.view.as_ref()).cloned(),
+                        version_maps: version
+                            .maps
+                            .iter()
+                            .filter(|(kinds, _)| kinds.as_ref().is_none_or(|k| k.contains(&kind)))
+                            .map(|(_, map)| map.clone())
+                            .collect(),
+                    };
+                    errors.extend(checks::view(
+                        &format!("{at} · {}", kind.as_str()),
+                        resource.table,
+                        presenter.view.as_ref(),
+                    ));
+                    endpoint.set_presenter(presenter);
                     let endpoint_at = format!("{at} · {}", kind.as_str());
                     errors.extend(checks::endpoint(&endpoint_at, resource.table, &endpoint));
                     errors.extend(checks::needs_soft_delete(&endpoint_at, kind, resource.soft_delete));

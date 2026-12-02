@@ -17,7 +17,8 @@ use crate::error::Halt;
 /// 9. ▸ before_patch    ctx: BeforeUpdate (`form` = only the sent fields)
 /// 10. `action.update`   UPDATE .. WHERE pk RETURNING all columns → item (no SQL if the form is empty)
 /// 11. ▸ after_patch    ctx: AfterUpdate
-/// 12. respond 200 with the item
+/// 12. `view`         [.view | Resource::view | Version::map_records]
+/// 13. respond 200 with the item
 ///
 /// The code is shared with `update` (`handlers/item_write.rs`); only step 6 differs.
 pub async fn patch<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Patch<S>) -> Result<Outcome, Halt> {

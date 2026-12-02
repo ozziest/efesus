@@ -1,6 +1,7 @@
 use super::{Endpoint, EndpointCommon};
 use crate::context::{AllResult, ListQuery};
 use crate::hooks::{Event, Hook, Slot};
+use crate::view::View;
 
 /// `GET /{path}/all` → `200` + an array of every row. Flow: `rex::handlers::list_all`.
 /// Rows are ordered by primary key.
@@ -23,6 +24,13 @@ pub fn list_all<S: Send + Sync + 'static>() -> ListAll<S> {
 }
 
 impl<S: Send + Sync + 'static> ListAll<S> {
+    /// The output shape of the returned rows (replaces; overrides `Resource::view`). Hooks still
+    /// see the raw row.
+    pub fn view(mut self, view: View) -> Self {
+        self.common.view = Some(view);
+        self
+    }
+
     /// Awaited before the query runs; can narrow `ctx.query`. Same context as paginate's, so
     /// the same hook fits both (`ctx.page` is `None` here).
     pub fn before_query_hook(mut self, hook: impl Hook<ListQuery<S>>) -> Self {

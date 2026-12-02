@@ -15,4 +15,5 @@ pub use crate::query::{Order, PerPage, SelectQuery};
 pub use crate::record::Record;
 pub use crate::rules::Rules;
 pub use crate::schema::{Column, Table};
+pub use crate::view::View;
 pub use serde_json::{Value, json};

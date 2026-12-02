@@ -46,6 +46,7 @@ my-api/
     ├── presets.rs              # functions returning pre-configured builders
     ├── middlewares.rs          # auth and other request gates
     ├── relations.rs            # Relation consts (has_one / has_many)
+    ├── views.rs                # output shapes: hidden columns, map functions
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
         ├── users.rs            # pub fn resource() -> Resource
@@ -220,6 +221,7 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.check_references([Relation])` (appends) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
+| `.view(View)` (replaces) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | |
 | `.per_page(PerPage { default, min, max })` | | ✔ | | | | | | |
 | `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | | |
 | `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
@@ -249,6 +251,8 @@ them:
 - `Resource::middleware(f)` runs `f` first on every endpoint (section 7.7).
 - `Resource::soft_delete(DELETED_AT)` turns on soft delete (section 6.3).
 - `Resource::under(Parent::new(..))` nests the resource under a parent (section 6.4).
+- `Resource::view(View)` is the default output shape; an endpoint's `.view(..)` replaces it
+  (section 6.5).
 
 ### 6.2 Handler flows (`rex::handlers::*`; the steps `--explain` prints and `x-rex-steps` records)
 
@@ -263,6 +267,7 @@ patch:    same as update, with ▸before_patch / ▸after_patch; form.validate r
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
 force_delete: same as delete; query.base includes soft-deleted rows and action.delete is always a DELETE
           (every handler of a nested resource starts with parents.check)
+          (every endpoint that returns rows ends with [view] when a view or a version map applies)
 wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … handler …
           → [transaction.commit | transaction.rollback] → after_commit events
 ```
@@ -336,6 +341,37 @@ are required (`REX-E018`). Every endpoint of the resource then does three things
 - Hooks read the parent id with `ctx.req.param("user_id")`. The parent row is not in the context;
   query it if you need it.
 - The same table can be published at the top level and nested; these are two `Resource`s.
+
+### 6.5 Views: hidden columns and output maps
+
+```rust
+// src/views.rs
+pub fn public_user() -> View {
+    View::new(&users::TABLE).hide([users::EMAIL]).map(add_display_name)
+}
+
+fn add_display_name(mut record: Record, _req: &Request) -> Result<Record, Halt> {   // sync, no queries
+    let name = record.require_str(users::NAME)?.to_string();
+    record.set_extra("display_name", name);
+    Ok(record)
+}
+
+// usage
+Resource::new("users", &users::TABLE).view(views::public_user())     // every endpoint with rows
+    .add(show().view(View::raw(&users::TABLE)))                      // this one: the row as stored
+Version::new("v1").map_records(sign).map_records_for([EndpointKind::Paginate], mark)   // version-wide
+```
+
+- Order, always: `view.map(..)` in order → `Version::map_records(..)` in order → `view.hide(..)`.
+  Hidden columns go last, so a map cannot bring one back.
+- The view runs on the response only, after every hook. Hooks, events and
+  `after_commit_event` see the raw row, hidden columns included.
+- The `view` step is in the handler, inside the transaction. A map that returns `Err` stops the
+  request and rolls the transaction back.
+- `View::new(&OTHER::TABLE)` on a resource is a build error (`REX-E021`). Hiding a column of
+  another table is `REX-E010`.
+- Views are values: `public_user().map(more)` and `a.extend(b)` build new ones.
+- `.view` exists on insert, paginate, list_all, show, update and patch. Delete returns no body.
 
 ---
 
@@ -614,13 +650,14 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 | REX-E001 | version name is not alphanumeric |
 | REX-E002 | version added twice |
 | REX-E003 | resource path is not one URL segment |
-| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, a check_references foreign key) is not in the resource table |
+| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, view.hide, a check_references foreign key) is not in the resource table |
 | REX-E011 | validation rule on a column that is not fillable |
 | REX-E013 | `force_delete` on a resource without `soft_delete` |
 | REX-E016 | timestamps/touch column is not a Timestamp |
 | REX-E017 | soft_delete column (resource or parent) is not a nullable Timestamp |
 | REX-E018 | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
 | REX-E019 | nested resource: the parent link column is fillable or has rules |
+| REX-E021 | the view is for another table |
 | REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
 
@@ -657,7 +694,7 @@ These are planned but not built:
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
 - **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `with_trashed`/`?trashed=true`, `View`/hidden fields.
+- **Resource features:** `with_trashed`/`?trashed=true`.
 - **Relations:** only `check_references` uses them; include (`with`) and related filters do not
   exist yet.
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,

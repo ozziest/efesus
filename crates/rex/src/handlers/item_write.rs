@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use super::insert::{references_detail, validate_detail};
 use super::shared::{
     Deleted, Outcome, Step, base_detail, check_parents, columns_list, find, item_query, parents_steps, parse_id,
-    pk_value, slot_steps, step,
+    pk_value, present, slot_steps, step, view_steps,
 };
 use crate::context::{AfterUpdate, BeforeUpdate, EndpointInfo, FoundItem, ItemQuery, RequestCtx};
 use crate::endpoints::EndpointCommon;
@@ -87,10 +87,8 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemW
 
     let ctx = cfg.after_write.run(ctx.into_after(updated)).await?;
 
-    Ok(Outcome {
-        response: Response::json(StatusCode::OK, ctx.item.to_json()),
-        after_commit: cfg.common.commit_events.defer(&ctx),
-    })
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req)?;
+    Ok(Outcome { response: Response::json(StatusCode::OK, body), after_commit: cfg.common.commit_events.defer(&ctx) })
 }
 
 pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &EndpointInfo) -> Vec<Step> {
@@ -118,5 +116,6 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
     steps.extend(slot_steps(cfg.before_write));
     steps.push(Step::new("action.update", "UPDATE .. WHERE pk RETURNING *"));
     steps.extend(slot_steps(cfg.after_write));
+    steps.extend(view_steps(&cfg.common.presenter));
     steps
 }

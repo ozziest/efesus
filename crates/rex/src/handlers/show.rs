@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 
 use super::shared::{
     Deleted, NOT_ENABLED, Outcome, Step, base_detail, check_parents, find, item_query, parents_steps, parse_id,
-    reject_disabled_features, slot_steps, step,
+    present, reject_disabled_features, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, RequestCtx, ShowQuery};
 use crate::endpoints::Show;
@@ -17,7 +17,8 @@ use crate::http::Response;
 /// 3. ▸ before_query  ctx: ShowQuery
 /// 4. `query.find`    → 404 "The item is not found on <table>."
 /// 5. ▸ after_query   ctx: ShowResult
-/// 6. respond 200 with the item
+/// 6. `view`          [.view | Resource::view | Version::map_records]
+/// 7. respond 200 with the item
 pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -> Result<Outcome, Halt> {
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
 
@@ -36,10 +37,8 @@ pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -
 
     let ctx = cfg.after_query.run(ctx.into_result(item)).await?;
 
-    Ok(Outcome {
-        response: Response::json(StatusCode::OK, ctx.item.to_json()),
-        after_commit: cfg.common.commit_events.defer(&ctx),
-    })
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req)?;
+    Ok(Outcome { response: Response::json(StatusCode::OK, body), after_commit: cfg.common.commit_events.defer(&ctx) })
 }
 
 /// The steps of `show` for this config, in order.
@@ -51,5 +50,6 @@ pub fn describe_show<S: Send + Sync + 'static>(cfg: &Show<S>, info: &EndpointInf
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.find", "LIMIT 1 → 404"));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(view_steps(&cfg.common.presenter));
     steps
 }

@@ -3,6 +3,7 @@ use crate::endpoints::EndpointDef;
 use crate::hooks::{Hook, Slot};
 use crate::parents::Parent;
 use crate::schema::{Column, Table};
+use crate::view::View;
 
 /// Publishes one table at one path. It creates no route by itself; each `.add(..)` adds one.
 ///
@@ -18,6 +19,7 @@ pub struct Resource<S> {
     pub(crate) id_param: Option<&'static str>,
     pub(crate) soft_delete: Option<Column>,
     pub(crate) parents: Vec<Parent>,
+    pub(crate) view: Option<View>,
     pub(crate) middleware: Slot<RequestCtx<S>>,
     pub(crate) endpoints: Vec<EndpointDef<S>>,
 }
@@ -31,6 +33,7 @@ impl<S: Send + Sync + 'static> Resource<S> {
             id_param: None,
             soft_delete: None,
             parents: Vec::new(),
+            view: None,
             middleware: Slot::new("middleware"),
             endpoints: Vec::new(),
         }
@@ -53,6 +56,13 @@ impl<S: Send + Sync + 'static> Resource<S> {
     /// ```
     pub fn under(mut self, parent: Parent) -> Self {
         self.parents.push(parent);
+        self
+    }
+
+    /// The default output shape of every endpoint that returns rows. An endpoint's own
+    /// `.view(..)` replaces it.
+    pub fn view(mut self, view: View) -> Self {
+        self.view = Some(view);
         self
     }
 

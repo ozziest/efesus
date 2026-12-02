@@ -13,6 +13,7 @@ use crate::record::Record;
 use crate::schema::{Column, ColumnType, Table};
 use crate::trace;
 use crate::value::{SqlValue, to_typed};
+use crate::view::Presenter;
 
 /// What a handler returns to the wrapper: the response plus the commit events to start after a
 /// successful commit.
@@ -170,4 +171,28 @@ pub(crate) fn columns_list(columns: &[crate::schema::Column]) -> String {
     } else {
         columns.iter().map(|c| c.name).collect::<Vec<_>>().join(", ")
     }
+}
+
+/// Step `view`: the output shape of one row (nothing to do without a view or version maps).
+/// Runs after every hook, on the response only.
+pub(crate) fn present(presenter: &Presenter, record: &Record, req: &Request) -> Result<Value, Halt> {
+    if presenter.is_empty() {
+        return Ok(record.to_json());
+    }
+    step("view");
+    Ok(presenter.apply(record.clone(), req)?.into_json())
+}
+
+/// Step `view` for many rows.
+pub(crate) fn present_all(presenter: &Presenter, records: &[Record], req: &Request) -> Result<Vec<Record>, Halt> {
+    if presenter.is_empty() {
+        return Ok(records.to_vec());
+    }
+    step("view");
+    presenter.apply_all(records, req)
+}
+
+/// `--explain` line of `present`.
+pub(crate) fn view_steps(presenter: &Presenter) -> Vec<Step> {
+    if presenter.is_empty() { Vec::new() } else { vec![Step::new("view", presenter.describe())] }
 }

@@ -6,6 +6,7 @@ use crate::error::BuildError;
 use crate::form::Form;
 use crate::parents::Parent;
 use crate::schema::{Column, ColumnType, Relation, RelationKind, Table};
+use crate::view::View;
 
 /// REX-E001: version names must be non-empty and alphanumeric.
 pub(crate) fn version_name(name: &str) -> Option<BuildError> {
@@ -266,4 +267,23 @@ pub(crate) fn link_not_writable<S>(at: &str, endpoint: &EndpointDef<S>, parents:
             link.name
         ),
     ))
+}
+
+/// REX-E021 / REX-E010: a view describes the resource's table, and hides its columns.
+pub(crate) fn view(at: &str, table: &Table, view: Option<&View>) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    let Some(view) = view else { return errors };
+    if view.table.name != table.name {
+        errors.push(BuildError::new(
+            "REX-E021",
+            at,
+            format!("view: the view is for table {}, but this resource publishes {}.", view.table.name, table.name),
+            format!("use a View::new(&{}::TABLE) view here.", table.name),
+        ));
+        return errors;
+    }
+    for column in &view.hidden {
+        belongs(at, table, "view.hide", *column, &mut errors);
+    }
+    errors
 }

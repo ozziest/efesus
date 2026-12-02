@@ -33,6 +33,7 @@ pub mod schema;
 pub mod testing;
 pub mod trace;
 pub mod value;
+pub mod view;
 
 pub use app::{App, AppConfig, BuiltApp, Resource, Version};
 pub use context::{

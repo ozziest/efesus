@@ -115,3 +115,15 @@ async fn patch_changes_only_what_was_sent() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_user_list_hides_emails() {
+    each_backend(|env| async move {
+        env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada", "age": 36 })).await;
+        let list = env.client.get("/api/v1/users").await;
+        let first = &list.body["data"][0];
+        assert_eq!(first.get("email"), None, "[{}] {}", env.backend, list.text);
+        assert_eq!(first["display_name"], "Ada (36)");
+    })
+    .await;
+}

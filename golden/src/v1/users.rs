@@ -5,7 +5,7 @@ use rex::prelude::*;
 use super::hooks;
 use crate::app::Resource;
 use crate::schema::users::{self, CREATED_AT, UPDATED_AT};
-use crate::{forms, middlewares, presets};
+use crate::{forms, middlewares, presets, views};
 
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
@@ -17,7 +17,7 @@ pub fn resource() -> Resource {
                 .before_insert_hook(hooks::users::email_must_be_unique)
                 .after_commit_event(hooks::users::send_welcome_email),
         )
-        .add(presets::standard_list())
+        .add(presets::standard_list().view(views::public_user())) // lists do not show emails
         .add(show())
         .add(update().form(forms::user_update()).touch(UPDATED_AT))
         .add(patch().form(forms::user_update()).touch(UPDATED_AT)) // rules see the row + the sent fields

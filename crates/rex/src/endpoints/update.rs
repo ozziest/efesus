@@ -4,6 +4,7 @@ use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
 use crate::rules::Rules;
 use crate::schema::{Column, Relation};
+use crate::view::View;
 
 /// `PUT /{path}/{id}` → `200` + the updated row. Flow: `rex::handlers::update`.
 pub struct Update<S> {
@@ -32,6 +33,13 @@ pub fn update<S: Send + Sync + 'static>() -> Update<S> {
 }
 
 impl<S: Send + Sync + 'static> Update<S> {
+    /// The output shape of the returned rows (replaces; overrides `Resource::view`). Hooks still
+    /// see the raw row.
+    pub fn view(mut self, view: View) -> Self {
+        self.common.view = Some(view);
+        self
+    }
+
     /// Body keys the client may set (appends).
     pub fn fillable(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
         self.form = self.form.fillable(columns);

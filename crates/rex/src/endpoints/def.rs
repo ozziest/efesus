@@ -56,6 +56,32 @@ impl<S> EndpointDef<S> {
         *target = parents.to_vec();
     }
 
+    /// `.view(..)` of an endpoint that returns rows.
+    pub(crate) fn view(&self) -> Option<&crate::view::View> {
+        match self {
+            EndpointDef::Insert(e) => e.common.view.as_ref(),
+            EndpointDef::Paginate(e) => e.common.view.as_ref(),
+            EndpointDef::ListAll(e) => e.common.view.as_ref(),
+            EndpointDef::Show(e) => e.common.view.as_ref(),
+            EndpointDef::Update(e) => e.common.view.as_ref(),
+            EndpointDef::Patch(e) => e.common.view.as_ref(),
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) => None,
+        }
+    }
+
+    /// Sets the resolved output step (called by `App::build()`). No-op on endpoints without rows.
+    pub(crate) fn set_presenter(&mut self, presenter: crate::view::Presenter) {
+        match self {
+            EndpointDef::Insert(e) => e.common.presenter = presenter,
+            EndpointDef::Paginate(e) => e.common.presenter = presenter,
+            EndpointDef::ListAll(e) => e.common.presenter = presenter,
+            EndpointDef::Show(e) => e.common.presenter = presenter,
+            EndpointDef::Update(e) => e.common.presenter = presenter,
+            EndpointDef::Patch(e) => e.common.presenter = presenter,
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) => {}
+        }
+    }
+
     /// The endpoint's own middlewares (the resource's run before these).
     pub fn middleware(&self) -> &Slot<RequestCtx<S>> {
         match self {

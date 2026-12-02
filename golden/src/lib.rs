@@ -12,6 +12,7 @@ pub mod relations;
 pub mod rules;
 pub mod schema;
 pub mod v1;
+pub mod views;
 
 use rex::{AppConfig, BuildErrors, BuiltApp, Database};
 

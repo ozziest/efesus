@@ -38,8 +38,9 @@ impl Record {
     }
 
     /// Removes a column. Returns the old value.
+    /// Removes a field; the other fields keep their order.
     pub fn remove(&mut self, column: Column) -> Option<Value> {
-        self.map.remove(column.name)
+        self.map.shift_remove(column.name)
     }
 
     /// Adds a computed field that is not a column. Only for output: if it ends up in a form,

@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
 
-use super::shared::{Outcome, Step, check_parents, columns_list, parents_steps, slot_steps, step};
+use super::shared::{Outcome, Step, check_parents, columns_list, parents_steps, present, slot_steps, step, view_steps};
 use crate::context::{BeforeInsert, EndpointInfo, RequestCtx};
 use crate::endpoints::Insert;
 use crate::error::Halt;
@@ -19,6 +19,7 @@ use crate::query::write;
 /// 5. ▸ before_insert   ctx: BeforeInsert
 /// 6. `action.insert`   INSERT .. RETURNING all columns → item
 /// 7. ▸ after_insert    ctx: AfterInsert
+///    `view`            [.view | Resource::view | Version::map_records]
 /// 8. respond 201 with the item; after_commit events are handed to the wrapper
 pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
@@ -56,8 +57,9 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
 
     let ctx = cfg.after_insert.run(ctx.into_after(item)).await?;
 
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req)?;
     Ok(Outcome {
-        response: Response::json(StatusCode::CREATED, ctx.item.to_json()),
+        response: Response::json(StatusCode::CREATED, body),
         after_commit: cfg.common.commit_events.defer(&ctx),
     })
 }
@@ -82,6 +84,7 @@ pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &Endpoi
     steps.extend(slot_steps(&cfg.before_insert));
     steps.push(Step::new("action.insert", "INSERT .. RETURNING *"));
     steps.extend(slot_steps(&cfg.after_insert));
+    steps.extend(view_steps(&cfg.common.presenter));
     steps
 }
 

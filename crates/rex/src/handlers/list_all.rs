@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 
 use super::shared::{
     Deleted, NOT_ENABLED_WITHOUT_PAGES, Outcome, Step, base_detail, base_query, check_parents, parents_steps,
-    reject_disabled_features, slot_steps, step,
+    present_all, reject_disabled_features, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::ListAll;
@@ -19,7 +19,8 @@ use crate::record::Record;
 /// 3. ▸ before_query    ctx: ListQuery (`page: None`)
 /// 4. `query.all`       every matching row, no LIMIT
 /// 5. ▸ after_query     ctx: AllResult
-/// 6. respond 200 with an array
+/// 6. `view`            [.view | Resource::view | Version::map_records]
+/// 7. respond 200 with an array
 pub async fn list_all<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &ListAll<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
@@ -40,7 +41,8 @@ pub async fn list_all<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &ListAl
 
     let ctx = cfg.after_query.run(ctx.into_all(rows)).await?;
 
-    let body = ctx.result.iter().map(Record::to_json).collect::<Vec<_>>();
+    let rows = present_all(&cfg.common.presenter, &ctx.result, &ctx.req)?;
+    let body = rows.iter().map(Record::to_json).collect::<Vec<_>>();
     Ok(Outcome {
         response: Response::json(StatusCode::OK, serde_json::Value::Array(body)),
         after_commit: cfg.common.commit_events.defer(&ctx),
@@ -57,5 +59,6 @@ pub fn describe_list_all<S: Send + Sync + 'static>(cfg: &ListAll<S>, info: &Endp
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.all", "no LIMIT"));
     steps.extend(slot_steps(&cfg.after_query));
+    steps.extend(view_steps(&cfg.common.presenter));
     steps
 }
