@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 
 use super::shared::{Outcome, Step, columns_list, slot_steps, step};
-use crate::context::{BeforeInsert, RequestCtx};
+use crate::context::{BeforeInsert, EndpointInfo, RequestCtx};
 use crate::endpoints::Insert;
 use crate::error::Halt;
 use crate::form;
@@ -48,7 +48,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
 }
 
 /// The steps of `insert` for this config, in order.
-pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>) -> Vec<Step> {
+pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &EndpointInfo) -> Vec<Step> {
     let mut steps = vec![
         Step::new("form.fillable", columns_list(cfg.form.fillable_columns())),
         Step::new("form.validate", validate_detail(cfg.form.rules())),

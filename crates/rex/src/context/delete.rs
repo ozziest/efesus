@@ -63,4 +63,9 @@ impl<S> BeforeDelete<S> {
     pub(crate) fn into_after(self) -> AfterDelete<S> {
         AfterDelete { req: self.req, db: self.db, state: self.state, endpoint: self.endpoint, item: self.item }
     }
+
+    /// After a soft delete: `item` is the row as stored (with `deleted_at` set).
+    pub(crate) fn into_after_with(self, item: Record) -> AfterDelete<S> {
+        AfterDelete { req: self.req, db: self.db, state: self.state, endpoint: self.endpoint, item }
+    }
 }

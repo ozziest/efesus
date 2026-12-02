@@ -2,7 +2,8 @@ use super::{Endpoint, EndpointCommon};
 use crate::context::{AfterDelete, BeforeDelete, FoundItem, ItemQuery};
 use crate::hooks::{Event, Hook, Slot};
 
-/// `DELETE /{path}/{id}` → `204`. Flow: `rex::handlers::delete`. Deletes the row (hard delete).
+/// `DELETE /{path}/{id}` → `204`. Flow: `rex::handlers::delete`. Deletes the row, or with
+/// `Resource::soft_delete(col)` sets `col = now()`; an already soft-deleted row is a 404.
 pub struct Delete<S> {
     pub(crate) common: EndpointCommon<S, AfterDelete<S>>,
     pub(crate) before_query: Slot<ItemQuery<S>>,

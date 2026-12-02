@@ -1,4 +1,4 @@
-use crate::schema::Table;
+use crate::schema::{Column, Table};
 
 /// The kind of a built-in endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,6 +10,7 @@ pub enum EndpointKind {
     Update,
     Patch,
     Delete,
+    ForceDelete,
 }
 
 impl EndpointKind {
@@ -22,6 +23,7 @@ impl EndpointKind {
             EndpointKind::Update => "update",
             EndpointKind::Patch => "patch",
             EndpointKind::Delete => "delete",
+            EndpointKind::ForceDelete => "force_delete",
         }
     }
 }
@@ -35,11 +37,13 @@ pub struct EndpointInfo {
     pub table: &'static Table,
     /// The name of the item path parameter (`{id}`); defaults to the primary key column name.
     pub id_param: &'static str,
+    /// The resource's `.soft_delete(column)`, if any.
+    pub soft_delete: Option<Column>,
 }
 
 impl EndpointInfo {
     /// For unit tests of hooks: `EndpointInfo::test(&users::TABLE, EndpointKind::Insert)`.
     pub fn test(table: &'static Table, kind: EndpointKind) -> Self {
-        Self { version: "test", resource: table.name, kind, table, id_param: table.primary_key.name }
+        Self { version: "test", resource: table.name, kind, table, id_param: table.primary_key.name, soft_delete: None }
     }
 }

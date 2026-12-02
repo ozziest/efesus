@@ -78,6 +78,7 @@ async fn execute<S: Send + Sync + 'static>(
         EndpointDef::Update(cfg) => handlers::update(ctx, cfg).await,
         EndpointDef::Patch(cfg) => handlers::patch(ctx, cfg).await,
         EndpointDef::Delete(cfg) => handlers::delete(ctx, cfg).await,
+        EndpointDef::ForceDelete(cfg) => handlers::force_delete(ctx, cfg).await,
     }
 }
 

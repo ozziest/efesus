@@ -1,9 +1,10 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    NOT_ENABLED, Outcome, Step, find, item_query, parse_id, reject_disabled_features, slot_steps, step,
+    Deleted, NOT_ENABLED, Outcome, Step, base_detail, find, item_query, parse_id, reject_disabled_features, slot_steps,
+    step,
 };
-use crate::context::{RequestCtx, ShowQuery};
+use crate::context::{EndpointInfo, RequestCtx, ShowQuery};
 use crate::endpoints::Show;
 use crate::error::Halt;
 use crate::http::Response;
@@ -11,7 +12,7 @@ use crate::http::Response;
 /// `GET /{path}/{id}`
 ///
 /// 1. `query.parse`   disabled features → 400
-/// 2. `query.base`    WHERE pk = {id} (id checked against the pk type → 400)
+/// 2. `query.base`    WHERE pk = {id} [AND deleted_at IS NULL] (id checked against the pk type → 400)
 /// 3. ▸ before_query  ctx: ShowQuery
 /// 4. `query.find`    → 404 "The item is not found on <table>."
 /// 5. ▸ after_query   ctx: ShowResult
@@ -22,7 +23,7 @@ pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -
 
     step("query.base");
     let id = parse_id(&ctx.req, &ctx.endpoint)?;
-    let query = item_query(ctx.endpoint.table, id)?;
+    let query = item_query(&ctx.endpoint, id, Deleted::Hidden)?;
 
     let ctx = ShowQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query };
     let ctx = cfg.before_query.run(ctx).await?;
@@ -39,8 +40,11 @@ pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -
 }
 
 /// The steps of `show` for this config, in order.
-pub fn describe_show<S: Send + Sync + 'static>(cfg: &Show<S>) -> Vec<Step> {
-    let mut steps = vec![Step::new("query.parse", "no query features"), Step::new("query.base", "WHERE pk = {id}")];
+pub fn describe_show<S: Send + Sync + 'static>(cfg: &Show<S>, info: &EndpointInfo) -> Vec<Step> {
+    let mut steps = vec![
+        Step::new("query.parse", "no query features"),
+        Step::new("query.base", base_detail(info, Deleted::Hidden, &["pk = {id}"])),
+    ];
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.find", "LIMIT 1 → 404"));
     steps.extend(slot_steps(&cfg.after_query));

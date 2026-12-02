@@ -1,12 +1,12 @@
 use super::item_write::{self, ItemWrite, RulesOn};
 use super::shared::{Outcome, Step};
-use crate::context::RequestCtx;
+use crate::context::{EndpointInfo, RequestCtx};
 use crate::endpoints::Update;
 use crate::error::Halt;
 
 /// `PUT /{path}/{id}`
 ///
-/// 1. `query.base`      WHERE pk = {id}
+/// 1. `query.base`      WHERE pk = {id} [AND deleted_at IS NULL]
 /// 2. ▸ before_query    ctx: ItemQuery
 /// 3. `query.find`      → 404
 /// 4. ▸ after_query     ctx: FoundItem
@@ -24,8 +24,8 @@ pub async fn update<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Update<S
 }
 
 /// The steps of `update` for this config, in order.
-pub fn describe_update<S: Send + Sync + 'static>(cfg: &Update<S>) -> Vec<Step> {
-    item_write::describe(parts(cfg))
+pub fn describe_update<S: Send + Sync + 'static>(cfg: &Update<S>, info: &EndpointInfo) -> Vec<Step> {
+    item_write::describe(parts(cfg), info)
 }
 
 fn parts<S>(cfg: &Update<S>) -> ItemWrite<'_, S> {

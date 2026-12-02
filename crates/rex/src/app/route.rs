@@ -33,6 +33,7 @@ pub(crate) fn shape_of(kind: EndpointKind) -> RouteShape {
         EndpointKind::Update => (Method::PUT, true, None),
         EndpointKind::Patch => (Method::PATCH, true, None),
         EndpointKind::Delete => (Method::DELETE, true, None),
+        EndpointKind::ForceDelete => (Method::DELETE, true, Some("force")),
     };
     RouteShape { method, item, suffix }
 }
@@ -74,6 +75,7 @@ pub(crate) fn handler_name(kind: EndpointKind) -> &'static str {
         EndpointKind::Update => "rex::handlers::update",
         EndpointKind::Patch => "rex::handlers::patch",
         EndpointKind::Delete => "rex::handlers::delete",
+        EndpointKind::ForceDelete => "rex::handlers::force_delete",
     }
 }
 

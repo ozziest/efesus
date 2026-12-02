@@ -43,6 +43,7 @@
 mod common;
 mod def;
 mod delete;
+mod force_delete;
 mod insert;
 mod list_all;
 mod paginate;
@@ -53,6 +54,7 @@ mod update;
 pub use common::{Endpoint, EndpointCommon};
 pub use def::EndpointDef;
 pub use delete::{Delete, delete};
+pub use force_delete::{ForceDelete, force_delete};
 pub use insert::{Insert, insert};
 pub use list_all::{ListAll, list_all};
 pub use paginate::{Paginate, paginate};

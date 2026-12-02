@@ -75,11 +75,39 @@ pub(crate) fn parse_id(req: &Request, endpoint: &EndpointInfo) -> Result<Value, 
     Ok(value)
 }
 
-/// `SELECT .. FROM table WHERE pk = id`
-pub(crate) fn item_query(table: &'static Table, id: Value) -> Result<SelectQuery, Halt> {
-    let mut query = SelectQuery::new(table);
-    query.where_eq(table.primary_key, id)?;
+/// Whether a query sees soft-deleted rows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Deleted {
+    /// The default: `WHERE deleted_at IS NULL` when the resource has soft delete.
+    Hidden,
+    /// `force_delete`: no soft delete filter.
+    Included,
+}
+
+/// `SELECT .. FROM table`, plus `deleted_at IS NULL` when the resource has soft delete and
+/// `deleted` is `Hidden`. Hooks add their conditions to this query; they cannot remove these.
+pub(crate) fn base_query(endpoint: &EndpointInfo, deleted: Deleted) -> Result<SelectQuery, Halt> {
+    let mut query = SelectQuery::new(endpoint.table);
+    if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
+        query.where_null(column)?;
+    }
     Ok(query)
+}
+
+/// `base_query` + `WHERE pk = id`
+pub(crate) fn item_query(endpoint: &EndpointInfo, id: Value, deleted: Deleted) -> Result<SelectQuery, Halt> {
+    let mut query = base_query(endpoint, deleted)?;
+    query.where_eq(endpoint.table.primary_key, id)?;
+    Ok(query)
+}
+
+/// `--explain` detail of `base_query`, e.g. `WHERE pk = {id} AND deleted_at IS NULL`.
+pub(crate) fn base_detail(endpoint: &EndpointInfo, deleted: Deleted, conditions: &[&str]) -> String {
+    let mut parts: Vec<String> = conditions.iter().map(|c| c.to_string()).collect();
+    if let (Some(column), Deleted::Hidden) = (endpoint.soft_delete, deleted) {
+        parts.push(format!("{} IS NULL", column.name));
+    }
+    if parts.is_empty() { String::new() } else { format!("WHERE {}", parts.join(" AND ")) }
 }
 
 /// The first row of `query`, or `404 "The item is not found on <table>."`.

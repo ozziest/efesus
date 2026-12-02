@@ -2,7 +2,7 @@
 use rex::schema::{Column, ColumnType, Table};
 
 pub const TABLE: Table = Table::new("posts", ID, &[
-    ID, USER_ID, TITLE, BODY, PUBLISHED, CREATED_AT, UPDATED_AT,
+    ID, USER_ID, TITLE, BODY, PUBLISHED, CREATED_AT, UPDATED_AT, DELETED_AT,
 ]);
 
 pub const ID:         Column = Column::new("posts", "id", ColumnType::BigInt);
@@ -12,3 +12,4 @@ pub const BODY:       Column = Column::new("posts", "body", ColumnType::Text);
 pub const PUBLISHED:  Column = Column::new("posts", "published", ColumnType::Boolean);
 pub const CREATED_AT: Column = Column::new("posts", "created_at", ColumnType::Timestamp).nullable();
 pub const UPDATED_AT: Column = Column::new("posts", "updated_at", ColumnType::Timestamp).nullable();
+pub const DELETED_AT: Column = Column::new("posts", "deleted_at", ColumnType::Timestamp).nullable();

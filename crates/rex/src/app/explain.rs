@@ -30,13 +30,26 @@ pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInf
         steps.push(Step::new("transaction.open", ""));
     }
     let (handler_steps, commit_events) = match &route.endpoint {
-        EndpointDef::Insert(cfg) => (handlers::describe_insert(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::Paginate(cfg) => (handlers::describe_paginate(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::ListAll(cfg) => (handlers::describe_list_all(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::Show(cfg) => (handlers::describe_show(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::Update(cfg) => (handlers::describe_update(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::Patch(cfg) => (handlers::describe_patch(cfg), cfg.common.commit_events.step_names()),
-        EndpointDef::Delete(cfg) => (handlers::describe_delete(cfg), cfg.common.commit_events.step_names()),
+        EndpointDef::Insert(cfg) => {
+            (handlers::describe_insert(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::Paginate(cfg) => {
+            (handlers::describe_paginate(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::ListAll(cfg) => {
+            (handlers::describe_list_all(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::Show(cfg) => (handlers::describe_show(cfg, &route.info), cfg.common.commit_events.step_names()),
+        EndpointDef::Update(cfg) => {
+            (handlers::describe_update(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::Patch(cfg) => (handlers::describe_patch(cfg, &route.info), cfg.common.commit_events.step_names()),
+        EndpointDef::Delete(cfg) => {
+            (handlers::describe_delete(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::ForceDelete(cfg) => {
+            (handlers::describe_force_delete(cfg, &route.info), cfg.common.commit_events.step_names())
+        }
     };
     steps.extend(handler_steps);
     if transaction {

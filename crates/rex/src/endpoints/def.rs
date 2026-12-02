@@ -1,4 +1,4 @@
-use super::{Delete, Insert, ListAll, Paginate, Patch, Show, Update};
+use super::{Delete, ForceDelete, Insert, ListAll, Paginate, Patch, Show, Update};
 use crate::context::{EndpointKind, RequestCtx};
 use crate::hooks::Slot;
 
@@ -11,6 +11,7 @@ pub enum EndpointDef<S> {
     Update(Update<S>),
     Patch(Patch<S>),
     Delete(Delete<S>),
+    ForceDelete(ForceDelete<S>),
 }
 
 impl<S> EndpointDef<S> {
@@ -23,6 +24,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Update(_) => EndpointKind::Update,
             EndpointDef::Patch(_) => EndpointKind::Patch,
             EndpointDef::Delete(_) => EndpointKind::Delete,
+            EndpointDef::ForceDelete(_) => EndpointKind::ForceDelete,
         }
     }
 
@@ -35,6 +37,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Update(e) => e.common.transaction,
             EndpointDef::Patch(e) => e.common.transaction,
             EndpointDef::Delete(e) => e.common.transaction,
+            EndpointDef::ForceDelete(e) => e.common.transaction,
         }
     }
 
@@ -48,6 +51,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Update(e) => &e.common.middleware,
             EndpointDef::Patch(e) => &e.common.middleware,
             EndpointDef::Delete(e) => &e.common.middleware,
+            EndpointDef::ForceDelete(e) => &e.common.middleware,
         }
     }
 }
@@ -91,5 +95,11 @@ impl<S> From<Patch<S>> for EndpointDef<S> {
 impl<S> From<Delete<S>> for EndpointDef<S> {
     fn from(e: Delete<S>) -> Self {
         EndpointDef::Delete(e)
+    }
+}
+
+impl<S> From<ForceDelete<S>> for EndpointDef<S> {
+    fn from(e: ForceDelete<S>) -> Self {
+        EndpointDef::ForceDelete(e)
     }
 }

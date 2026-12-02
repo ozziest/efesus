@@ -1,7 +1,7 @@
 use crate::context::RequestCtx;
 use crate::endpoints::EndpointDef;
 use crate::hooks::{Hook, Slot};
-use crate::schema::Table;
+use crate::schema::{Column, Table};
 
 /// Publishes one table at one path. It creates no route by itself; each `.add(..)` adds one.
 ///
@@ -15,6 +15,7 @@ pub struct Resource<S> {
     pub(crate) path: &'static str,
     pub(crate) table: &'static Table,
     pub(crate) id_param: Option<&'static str>,
+    pub(crate) soft_delete: Option<Column>,
     pub(crate) middleware: Slot<RequestCtx<S>>,
     pub(crate) endpoints: Vec<EndpointDef<S>>,
 }
@@ -22,12 +23,31 @@ pub struct Resource<S> {
 impl<S: Send + Sync + 'static> Resource<S> {
     /// `path` is the URL segment, written as is (no pluralizing or case changes).
     pub fn new(path: &'static str, table: &'static Table) -> Self {
-        Self { path, table, id_param: None, middleware: Slot::new("middleware"), endpoints: Vec::new() }
+        Self {
+            path,
+            table,
+            id_param: None,
+            soft_delete: None,
+            middleware: Slot::new("middleware"),
+            endpoints: Vec::new(),
+        }
     }
 
     /// Name of the item path parameter. Default: the primary key column name.
     pub fn id_param(mut self, name: &'static str) -> Self {
         self.id_param = Some(name);
+        self
+    }
+
+    /// Soft delete for every endpoint of this resource. `column` must be a nullable timestamp
+    /// (`REX-E017`).
+    ///
+    /// - `delete` sets `column = now()` instead of deleting the row.
+    /// - paginate, list_all and show skip rows where `column` is set.
+    /// - update, patch and delete do not find them (404).
+    /// - `force_delete` (needs this) deletes the row for real, deleted or not.
+    pub fn soft_delete(mut self, column: Column) -> Self {
+        self.soft_delete = Some(column);
         self
     }
 

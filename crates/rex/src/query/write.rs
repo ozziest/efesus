@@ -56,6 +56,27 @@ pub(crate) fn update(table: &'static Table, id: &SqlValue, form: &Record) -> Res
     Ok(Some(stmt))
 }
 
+/// `UPDATE t SET column = now WHERE pk = id AND column IS NULL RETURNING <all columns>`.
+/// No row back means another request deleted it first.
+pub(crate) fn soft_delete(
+    table: &'static Table,
+    id: &SqlValue,
+    column: Column,
+    now: &str,
+) -> Result<UpdateStatement, Halt> {
+    let typed = to_typed(column, &serde_json::Value::from(now)).map_err(|e| {
+        Halt::internal(format!("soft delete time for {} is invalid: {}", column.qualified(), e.message))
+    })?;
+    let pk = table.primary_key;
+    let mut stmt = Query::update();
+    stmt.table(table.name)
+        .value(column.name, Expr::val(typed))
+        .and_where(Expr::col((pk.table, pk.name)).eq(id.clone()))
+        .and_where(Expr::col((column.table, column.name)).is_null())
+        .returning(Query::returning().columns(table.columns.iter().map(|c| c.name)));
+    Ok(stmt)
+}
+
 /// `DELETE FROM t WHERE pk = id`
 pub(crate) fn delete(table: &'static Table, id: &SqlValue) -> DeleteStatement {
     let pk = table.primary_key;

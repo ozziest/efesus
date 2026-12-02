@@ -23,6 +23,16 @@ pub mod posts {
     pub const TITLE: Column = Column::new("posts", "title", ColumnType::Text);
 }
 
+pub mod notes {
+    use rex::schema::{Column, ColumnType, Table};
+
+    pub const TABLE: Table = Table::new("notes", ID, &[ID, TITLE, DELETED_AT]);
+
+    pub const ID: Column = Column::new("notes", "id", ColumnType::BigInt);
+    pub const TITLE: Column = Column::new("notes", "title", ColumnType::Text);
+    pub const DELETED_AT: Column = Column::new("notes", "deleted_at", ColumnType::Timestamp).nullable();
+}
+
 pub fn ddl(backend: &str) -> String {
     match backend {
         "postgres" => "
@@ -34,7 +44,8 @@ pub fn ddl(backend: &str) -> String {
                 created_at TIMESTAMPTZ,
                 updated_at TIMESTAMPTZ
             );
-            CREATE TABLE posts (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL)"
+            CREATE TABLE posts (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL);
+            CREATE TABLE notes (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, deleted_at TIMESTAMPTZ)"
             .into(),
         _ => "
             CREATE TABLE users (
@@ -45,7 +56,8 @@ pub fn ddl(backend: &str) -> String {
                 created_at TIMESTAMP,
                 updated_at TIMESTAMP
             );
-            CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)"
+            CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL);
+            CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, deleted_at TIMESTAMP)"
             .into(),
     }
 }

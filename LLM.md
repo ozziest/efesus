@@ -198,7 +198,8 @@ pub fn version() -> Version {
 | `show()` | `GET .../{path}/{id}` | `200` + row |
 | `update()` | `PUT .../{path}/{id}` | `200` + row |
 | `patch()` | `PATCH .../{path}/{id}` | `200` + row |
-| `delete()` | `DELETE .../{path}/{id}` | `204`, empty body |
+| `delete()` | `DELETE .../{path}/{id}` | `204`, empty body (a soft delete with `Resource::soft_delete`) |
+| `force_delete()` | `DELETE .../{path}/{id}/force` | `204`; deletes the row for real (needs `soft_delete`) |
 
 `{id}` takes the primary key column name by default. `Resource::id_param("user_id")` renames it.
 An id that does not match the key type returns `400 {"error":"Unacceptable parameter: abc"}`.
@@ -206,22 +207,22 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 
 ### 6.1 Builder methods (a method missing from a row does not exist on that type and will not compile)
 
-| Method | insert | paginate | list_all | show | update | patch | delete |
-|---|---|---|---|---|---|---|---|
-| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | |
-| `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | |
-| `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | |
-| `.timestamps(created, updated)` | ✔ | | | | | | |
-| `.touch(updated)` | | | | | ✔ | ✔ | |
-| `.per_page(PerPage { default, min, max })` | | ✔ | | | | | |
-| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | |
-| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | | ✔ | | |
-| `.before_patch_hook/_event`, `.after_patch_hook/_event` | | | | | | ✔ | |
-| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | | | ✔ |
+| Method | insert | paginate | list_all | show | update | patch | delete | force_delete |
+|---|---|---|---|---|---|---|---|---|
+| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | | |
+| `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | | |
+| `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | | |
+| `.timestamps(created, updated)` | ✔ | | | | | | | |
+| `.touch(updated)` | | | | | ✔ | ✔ | | |
+| `.per_page(PerPage { default, min, max })` | | ✔ | | | | | | |
+| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | | |
+| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | | ✔ | | | |
+| `.before_patch_hook/_event`, `.after_patch_hook/_event` | | | | | | ✔ | | |
+| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | | | ✔ | ✔ |
 
 List methods (`fillable`, hooks, events) append in call order. Scalar methods (`per_page`,
 `validate`, `form`, `touch`, `timestamps`) replace, so the last call wins. Because of this, a
@@ -236,8 +237,14 @@ pub fn transactional<E: Endpoint>(endpoint: E) -> E { endpoint.transaction() }  
 ```
 
 `.transaction()`, `.middleware()` and `.after_commit_event()` come from the `rex::Endpoint`
-trait, which is in `rex::prelude`. `Resource::middleware(f)` runs `f` on every endpoint of the
-resource (section 7.7).
+trait, which is in `rex::prelude`.
+
+Resource-level settings apply to every endpoint of the resource, and endpoints cannot override
+them:
+
+- `Resource::id_param("user_id")` renames the `{id}` path parameter.
+- `Resource::middleware(f)` runs `f` first on every endpoint (section 7.7).
+- `Resource::soft_delete(DELETED_AT)` turns on soft delete (section 6.3).
 
 ### 6.2 Handler flows (`rex::handlers::*`; the steps `--explain` prints and `x-rex-steps` records)
 
@@ -250,6 +257,7 @@ update:   query.base → ▸before_query → query.find(404) → ▸after_query 
           → [form.touch] → ▸before_update → action.update → ▸after_update → 200
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
+force_delete: same as delete; query.base includes soft-deleted rows and action.delete is always a DELETE
 wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … handler …
           → [transaction.commit | transaction.rollback] → after_commit events
 ```
@@ -264,6 +272,30 @@ wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … han
   - `patch` runs the rules on the stored row with the sent fields on top, so a client can send
     `{"age": 40}` alone. Sending `null` replaces the stored value for validation too.
   - Column type checks run on the sent fields in both.
+
+### 6.3 Soft delete
+
+```rust
+Resource::new("posts", &posts::TABLE)
+    .soft_delete(posts::DELETED_AT)                          // nullable timestamp column (REX-E017)
+    .add(delete())                                           // UPDATE SET deleted_at = now()
+    .add(force_delete().middleware(middlewares::require_admin))   // DELETE .../{id}/force: removes the row
+```
+
+| Endpoint | With `soft_delete` |
+|---|---|
+| paginate, list_all, show | `deleted_at IS NULL` is added to `query.base`, before your hooks |
+| update, patch | a soft-deleted row is a 404 |
+| delete | sets `deleted_at` (a second delete is a 404); `after_delete` sees the stored row with `deleted_at` set |
+| force_delete | finds the row, deleted or not, and runs a real `DELETE` |
+
+- `force_delete` without `soft_delete` is a build error (`REX-E013`): `delete` already deletes.
+- The filter is only in Rex's own `query.base`. A `SelectQuery` you build in a hook sees every
+  row: add `.where_null(posts::DELETED_AT)?` yourself when you mean live rows. Do not replace
+  `ctx.query` in a `before_query` hook; add conditions to it.
+- Do not put the soft delete column in `fillable`; clients could hide or restore rows.
+- A soft-deleted row still exists, so foreign keys still point at it (golden
+  `refuse_if_user_has_posts` counts deleted posts on purpose).
 
 ---
 
@@ -329,11 +361,11 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | list_all | after_query | `AllResult` | `result: Vec<Record>` |
 | show | before_query | `ShowQuery` | `query` |
 | show | after_query | `ShowResult` | `item` |
-| update, patch, delete | before_query | `ItemQuery` | `query` |
-| update, patch, delete | after_query | `FoundItem` | `query`, `item` |
+| update, patch, delete, force_delete | before_query | `ItemQuery` | `query` |
+| update, patch, delete, force_delete | after_query | `FoundItem` | `query`, `item` |
 | update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
 | patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields) |
-| delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
+| delete, force_delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
 | any | middleware (hook only, section 7.7) | `RequestCtx` | – |
 | any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `AllResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
 
@@ -344,7 +376,7 @@ These are the common fields:
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
 - `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`, `Show`,
-  `Update`, `Patch`, `Delete`), `table` and `id_param`.
+  `Update`, `Patch`, `Delete`, `ForceDelete`), `table`, `id_param` and `soft_delete: Option<Column>`.
 
 ### 7.3 What a hook returns
 
@@ -520,9 +552,11 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
 | REX-E001 | version name is not alphanumeric |
 | REX-E002 | version added twice |
 | REX-E003 | resource path is not one URL segment |
-| REX-E010 | column (fillable, validate, timestamps, touch) is not in the resource table |
+| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete) is not in the resource table |
 | REX-E011 | validation rule on a column that is not fillable |
+| REX-E013 | `force_delete` on a resource without `soft_delete` |
 | REX-E016 | timestamps/touch column is not a Timestamp |
+| REX-E017 | soft_delete column is not a nullable Timestamp |
 | REX-E030 | duplicate or conflicting route |
 
 ## 11. Transactions
@@ -556,9 +590,9 @@ assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
 These are planned but not built:
 
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
-- **Endpoints:** `force_delete`, `search`, `upsert`, `custom(..)` endpoints
+- **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `soft_delete`, `.under(Parent)`, `View`/hidden fields,
+- **Resource features:** `with_trashed`/`?trashed=true`, `.under(Parent)`, `View`/hidden fields,
   `check_references`. For now a `before_insert` hook does the reference check (see
   `golden/src/v1/hooks/posts.rs`).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,

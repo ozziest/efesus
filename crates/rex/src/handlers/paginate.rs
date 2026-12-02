@@ -1,16 +1,18 @@
 use axum::http::StatusCode;
 
-use super::shared::{NOT_ENABLED, Outcome, Step, reject_disabled_features, slot_steps, step};
-use crate::context::{ListQuery, RequestCtx};
+use super::shared::{
+    Deleted, NOT_ENABLED, Outcome, Step, base_detail, base_query, reject_disabled_features, slot_steps, step,
+};
+use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::Paginate;
 use crate::error::Halt;
 use crate::http::Response;
-use crate::query::{Order, Page, PageRequest, SelectQuery};
+use crate::query::{Order, Page, PageRequest};
 
 /// `GET /{path}`
 ///
 /// 1. `query.parse`     page, per_page [.per_page]; disabled features → 400
-/// 2. `query.base`      FROM table ORDER BY pk
+/// 2. `query.base`      FROM table [WHERE deleted_at IS NULL] ORDER BY pk
 /// 3. ▸ before_query    ctx: ListQuery
 /// 4. `query.paginate`  COUNT(*) + LIMIT/OFFSET
 /// 5. ▸ after_query     ctx: PageResult
@@ -23,7 +25,7 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Pagina
     let page = PageRequest::parse(&ctx.req, cfg.per_page)?;
 
     step("query.base");
-    let mut query = SelectQuery::new(table);
+    let mut query = base_query(&ctx.endpoint, Deleted::Hidden)?;
     query.order_by(table.primary_key, Order::Asc)?;
 
     let ctx = ListQuery { req: ctx.req, db: ctx.db, state: ctx.state, endpoint: ctx.endpoint, query, page: Some(page) };
@@ -47,13 +49,13 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Pagina
 }
 
 /// The steps of `paginate` for this config, in order.
-pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>) -> Vec<Step> {
+pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>, info: &EndpointInfo) -> Vec<Step> {
     let per_page = match cfg.per_page {
         Some(p) => format!("per_page {}..={} (default {})", p.min, p.max, p.default),
         None => "per_page fixed at 10".to_string(),
     };
-    let mut steps =
-        vec![Step::new("query.parse", format!("page, {per_page}")), Step::new("query.base", "ORDER BY pk ASC")];
+    let base = format!("{} ORDER BY pk ASC", base_detail(info, Deleted::Hidden, &[]));
+    let mut steps = vec![Step::new("query.parse", format!("page, {per_page}")), Step::new("query.base", base.trim())];
     steps.extend(slot_steps(&cfg.before_query));
     steps.push(Step::new("query.paginate", "COUNT(*) + LIMIT/OFFSET"));
     steps.extend(slot_steps(&cfg.after_query));

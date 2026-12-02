@@ -25,6 +25,8 @@ pub async fn send_welcome_email(ctx: AfterInsert) -> TaskResult {
     ctx.state.mailer.send_welcome(email).await
 }
 
+/// Counts soft-deleted posts too: their rows still reference the user (the foreign key would
+/// refuse the DELETE). Remove them for real with `DELETE /posts/{id}/force`.
 pub async fn refuse_if_user_has_posts(ctx: BeforeDelete) -> HookResult<BeforeDelete> {
     let mut query = SelectQuery::new(&posts::TABLE);
     query.where_eq(posts::USER_ID, ctx.item.require_i64(users::ID)?)?;

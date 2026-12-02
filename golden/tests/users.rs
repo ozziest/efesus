@@ -68,8 +68,12 @@ async fn a_user_with_posts_cannot_be_deleted() {
             env.backend
         );
 
+        // A soft-deleted post still references the user, so it still blocks the delete.
         let post_id = post.body["id"].as_i64().unwrap_or_default();
         assert_eq!(env.admin.delete(&format!("/api/v1/posts/{post_id}")).await.status, 204);
+        assert_eq!(env.admin.delete(&format!("/api/v1/users/{user}")).await.status, 409, "[{}]", env.backend);
+
+        assert_eq!(env.admin.delete(&format!("/api/v1/posts/{post_id}/force")).await.status, 204);
         assert_eq!(env.admin.delete(&format!("/api/v1/users/{user}")).await.status, 204);
         assert_eq!(env.client.get(&format!("/api/v1/users/{user}")).await.status, 404);
     })

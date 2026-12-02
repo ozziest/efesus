@@ -1,5 +1,6 @@
 //! Build-time checks (`App::build()`). Each returns `BuildError`s; build reports all of them.
 
+use crate::context::EndpointKind;
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
@@ -55,7 +56,11 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
         }
-        EndpointDef::Paginate(_) | EndpointDef::ListAll(_) | EndpointDef::Show(_) | EndpointDef::Delete(_) => {}
+        EndpointDef::Paginate(_)
+        | EndpointDef::ListAll(_)
+        | EndpointDef::Show(_)
+        | EndpointDef::Delete(_)
+        | EndpointDef::ForceDelete(_) => {}
     }
     errors
 }
@@ -108,4 +113,38 @@ fn timestamp_column(at: &str, table: &Table, what: &str, column: Column, errors:
             "use a TIMESTAMPTZ (Postgres) / TIMESTAMP (SQLite) column.",
         ));
     }
+}
+
+/// REX-E010 / REX-E017: the soft delete column belongs to the table and is a nullable timestamp.
+pub(crate) fn soft_delete_column(at: &str, table: &Table, column: Option<Column>) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    let Some(column) = column else { return errors };
+    belongs(at, table, "soft_delete", column, &mut errors);
+    if table.contains(&column) && (column.ty != ColumnType::Timestamp || !column.nullable) {
+        errors.push(BuildError::new(
+            "REX-E017",
+            at,
+            format!(
+                "soft_delete: {} must be a nullable timestamp, but it is {}{}.",
+                column.qualified(),
+                column.ty.label(),
+                if column.nullable { "" } else { " NOT NULL" }
+            ),
+            "add a `deleted_at TIMESTAMPTZ NULL` (Postgres) / `deleted_at TIMESTAMP NULL` (SQLite) column, then `rex schema pull`.",
+        ));
+    }
+    errors
+}
+
+/// REX-E013: an endpoint that only makes sense with soft delete, on a resource without it.
+pub(crate) fn needs_soft_delete(at: &str, kind: EndpointKind, soft_delete: Option<Column>) -> Option<BuildError> {
+    if kind != EndpointKind::ForceDelete || soft_delete.is_some() {
+        return None;
+    }
+    Some(BuildError::new(
+        "REX-E013",
+        at,
+        "force_delete needs soft delete, but this resource has none: `delete` already deletes the row.",
+        "add `.soft_delete(DELETED_AT)` to the resource, or remove force_delete.",
+    ))
 }

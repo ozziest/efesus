@@ -56,12 +56,15 @@ impl<S: Send + Sync + 'static> App<S> {
             for resource in version.resources {
                 let at = format!("{} · {}", version.name, resource.path);
                 errors.extend(checks::resource_path(&at, resource.path));
+                errors.extend(checks::soft_delete_column(&at, resource.table, resource.soft_delete));
                 let base = base_path(&self.config.prefix, version.name, resource.path);
                 let id_param = resource.id_param.unwrap_or(resource.table.primary_key.name);
 
                 for endpoint in resource.endpoints {
                     let kind = endpoint.kind();
-                    errors.extend(checks::endpoint(&format!("{at} · {}", kind.as_str()), resource.table, &endpoint));
+                    let endpoint_at = format!("{at} · {}", kind.as_str());
+                    errors.extend(checks::endpoint(&endpoint_at, resource.table, &endpoint));
+                    errors.extend(checks::needs_soft_delete(&endpoint_at, kind, resource.soft_delete));
                     let shape = shape_of(kind);
                     let (method, path) = (shape.method.clone(), shape.path(&base, id_param));
                     let info = EndpointInfo {
@@ -70,6 +73,7 @@ impl<S: Send + Sync + 'static> App<S> {
                         kind,
                         table: resource.table,
                         id_param,
+                        soft_delete: resource.soft_delete,
                     };
                     let mut middleware = resource.middleware.clone();
                     middleware.extend(endpoint.middleware());

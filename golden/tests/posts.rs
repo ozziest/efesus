@@ -62,3 +62,24 @@ async fn the_author_must_exist() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn deleted_posts_disappear_until_forced_out() {
+    each_backend(|env| async move {
+        let user = author(&env).await;
+        let post = env
+            .client
+            .post("/api/v1/posts", json!({ "user_id": user, "title": "Old", "body": "...", "published": true }))
+            .await;
+        let path = format!("/api/v1/posts/{}", post.body["id"].as_i64().unwrap_or_default());
+
+        assert_eq!(env.admin.delete(&path).await.status, 204, "[{}]", env.backend);
+        assert_eq!(env.client.get(&path).await.status, 404);
+        assert_eq!(env.client.get("/api/v1/posts").await.body["pagination"]["total"], 0);
+
+        assert_eq!(env.client.delete(&format!("{path}/force")).await.status, 401, "force needs the admin token");
+        assert_eq!(env.admin.delete(&format!("{path}/force")).await.status, 204, "[{}]", env.backend);
+        assert_eq!(env.admin.delete(&format!("{path}/force")).await.status, 404, "[{}] gone for real", env.backend);
+    })
+    .await;
+}
