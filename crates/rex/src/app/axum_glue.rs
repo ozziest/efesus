@@ -80,6 +80,7 @@ async fn to_request(
     body_limit: usize,
 ) -> Result<Request, ApiError> {
     let (parts, body) = request.into_parts();
+    let peer = parts.extensions.get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|c| c.0.ip());
     let bytes = axum::body::to_bytes(body, body_limit)
         .await
         .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "The request body is too large."))?;
@@ -98,6 +99,9 @@ async fn to_request(
         ),
     }
     .with_headers(parts.headers);
+    if let Some(ip) = peer {
+        req = req.with_client_ip(ip);
+    }
     if let Some(Path(params)) = params {
         req = req.with_params(params);
     }

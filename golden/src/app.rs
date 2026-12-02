@@ -2,6 +2,9 @@
 //! `async fn f(ctx: BeforeInsert) -> HookResult<BeforeInsert>` with no generics.
 
 use std::sync::Arc;
+use std::time::Duration;
+
+use rex::rate_limit::RateLimit;
 
 use crate::mailer::Mailer;
 
@@ -10,6 +13,14 @@ pub struct AppState {
     pub mailer: Arc<Mailer>,
     /// The bearer token `middlewares::require_admin` accepts (env `ADMIN_TOKEN`).
     pub admin_token: String,
+    /// Sign-ups per client IP (`middlewares::limit_signups`). One value: its counters are shared.
+    pub signup_limit: RateLimit,
+}
+
+impl AppState {
+    pub fn new(mailer: Arc<Mailer>, admin_token: String) -> Self {
+        Self { mailer, admin_token, signup_limit: RateLimit::new("signup", 20, Duration::from_secs(60)) }
+    }
 }
 
 pub type App = rex::App<AppState>;

@@ -17,6 +17,7 @@ pub struct Request {
     body: Value,
     body_kind: BodyKind,
     language: &'static str,
+    client_ip: Option<std::net::IpAddr>,
     extensions: Extensions,
 }
 
@@ -42,6 +43,7 @@ impl Request {
             body: Value::Null,
             body_kind: BodyKind::Json,
             language: "en",
+            client_ip: None,
             extensions: Extensions::new(),
         }
     }
@@ -145,6 +147,18 @@ impl Request {
     /// `.languages(..)` (`"en"` by default). Sent back as `Content-Language`.
     pub fn language(&self) -> &'static str {
         self.language
+    }
+
+    /// The address of the TCP peer (`None` in in-process tests). Behind a reverse proxy this is
+    /// the proxy; read `X-Forwarded-For` only if your proxy sets it and clients cannot.
+    pub fn client_ip(&self) -> Option<std::net::IpAddr> {
+        self.client_ip
+    }
+
+    /// Sets the peer address (Rex does it per request; tests can too).
+    pub fn with_client_ip(mut self, ip: std::net::IpAddr) -> Self {
+        self.client_ip = Some(ip);
+        self
     }
 
     /// Sets the language (Rex does it per request; tests can too).

@@ -11,6 +11,7 @@ pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
         .add(
             presets::transactional(insert())
+                .middleware(middlewares::limit_signups)
                 .form(forms::new_user())
                 .timestamps(CREATED_AT, UPDATED_AT)
                 .before_insert_hook(hooks::users::normalize_email)

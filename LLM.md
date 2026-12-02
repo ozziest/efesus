@@ -504,7 +504,8 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 These are the common fields:
 
 - `ctx.req`: `param(name)`, `query_param(name)`, `header(name)`, `bearer_token()`, `body()`,
-  `method()`, `path()`, `language()`, `extension::<T>()` and `insert_extension(value)`.
+  `method()`, `path()`, `language()`, `client_ip()`, `extension::<T>()` and
+  `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
 - `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`,
@@ -632,6 +633,33 @@ Resource::new("posts", &posts::TABLE)
   `None`; do not assume the middleware is attached. Use your own types (not `String`) as keys.
 - Compare secrets with a constant-time comparison (golden `middlewares::constant_time_eq`), not `==`.
 - Middlewares show up in `--explain` as `▸ middleware <path::to::fn>`.
+
+**Rate limits** are counted by a `RateLimit` value. Each value owns its counters, so create each
+limit once, keep it in `AppState`, and check it in a middleware:
+
+```rust
+use rex::rate_limit::{KeyBy, RateLimit};
+
+pub struct AppState { pub signup_limit: RateLimit, .. }
+AppState { signup_limit: RateLimit::new("signup", 20, Duration::from_secs(60)), .. }   // 20 per minute per IP
+
+pub async fn limit_signups(ctx: RequestCtx) -> HookResult<RequestCtx> {
+    ctx.state.signup_limit.check(&ctx.req)?;     // over the limit: 429 {"error":"Rate limit exceeded."}
+    Ok(ctx)
+}
+insert().middleware(middlewares::limit_signups)
+```
+
+- It uses fixed windows. Over the limit, the response has `Retry-After`, `X-RateLimit-Limit` and
+  `X-RateLimit-Remaining: 0`. `.header_prefix("Login")` changes the header names to
+  `X-Login-Limit` and `X-Login-Remaining`.
+- `.key(..)` decides whose requests count together:
+  - `KeyBy::Ip` (default): `ctx.req.client_ip()`, the TCP peer.
+  - `KeyBy::ForwardedFor`: only behind a proxy that sets the header, because a client can forge it.
+  - `KeyBy::Header("x-api-key")`.
+  - `KeyBy::custom(|req| ..)`.
+- Counters live in memory, in this process. Several instances count separately, and a restart
+  resets them.
 
 ---
 
@@ -890,7 +918,7 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
-- **Other:** OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
+- **Other:** OpenAPI, cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
   `rex new` and `rex relations suggest`.
 
 Rex has no built-in auth. Write a middleware (section 7.7).

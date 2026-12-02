@@ -19,6 +19,12 @@ pub async fn require_admin(mut ctx: RequestCtx) -> HookResult<RequestCtx> {
     Ok(ctx)
 }
 
+/// 429 after too many sign-ups from one client IP in a minute (see `AppState::signup_limit`).
+pub async fn limit_signups(ctx: RequestCtx) -> HookResult<RequestCtx> {
+    ctx.state.signup_limit.check(&ctx.req)?;
+    Ok(ctx)
+}
+
 /// Compares without stopping at the first different byte, so the response time does not tell
 /// an attacker how much of a guessed token was right.
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -41,7 +47,7 @@ mod tests {
     use crate::schema::users;
 
     fn ctx(authorization: Option<&str>) -> RequestCtx {
-        let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: "secret".into() };
+        let state = AppState::new(Arc::new(Mailer::new()), "secret".into());
         let mut ctx = RequestCtx::test(state, Some(EndpointInfo::test(&users::TABLE, EndpointKind::Delete)));
         if let Some(value) = authorization {
             ctx.req = Request::test().with_header("authorization", value);

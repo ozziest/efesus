@@ -69,7 +69,9 @@ impl<S: Send + Sync + 'static> BuiltApp<S> {
         for route in self.routes() {
             tracing::info!(target: "rex", "{} {}", route.method, route.path);
         }
-        axum::serve(listener, self.router()).await?;
+        // With the peer address, so `ctx.req.client_ip()` (and rate limits by IP) work.
+        let service = self.router().into_make_service_with_connect_info::<std::net::SocketAddr>();
+        axum::serve(listener, service).await?;
         Ok(())
     }
 

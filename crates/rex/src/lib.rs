@@ -29,6 +29,7 @@ pub mod logging;
 pub mod parents;
 pub mod prelude;
 pub mod query;
+pub mod rate_limit;
 pub mod record;
 pub mod route;
 pub mod rules;

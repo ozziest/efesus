@@ -64,7 +64,7 @@ where
 {
     golden::migrate::run(&db).await.expect("migrate");
     let mailer = Arc::new(Mailer::new());
-    let state = AppState { mailer: Arc::clone(&mailer), admin_token: ADMIN_TOKEN.to_string() };
+    let state = AppState::new(Arc::clone(&mailer), ADMIN_TOKEN.to_string());
     let app = golden::build(AppConfig::default(), db.clone(), state).expect("build");
     let client = app.test_client();
     let admin = client.with_header("authorization", &format!("Bearer {ADMIN_TOKEN}"));
