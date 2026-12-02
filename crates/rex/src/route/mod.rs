@@ -19,9 +19,11 @@
 
 mod builder;
 mod handler;
+mod static_json;
 
 pub use builder::{CustomRoute, RouteBuilder};
 pub use handler::RouteHandler;
+pub(crate) use static_json::StaticJson;
 
 use axum::http::Method;
 

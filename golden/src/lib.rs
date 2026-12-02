@@ -25,5 +25,7 @@ pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltAp
     App::new(config, db, state)
         .version(v1::version())
         .route(route::get("/health").handler(health::check)) // outside every version: /health
+        .openapi("/openapi.json") // generated from the builders; off unless asked
+        .openapi_base(rex::serde_json::json!({ "info": { "title": "Golden blog API", "version": "0.1.0" } }))
         .build()
 }

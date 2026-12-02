@@ -129,6 +129,27 @@ App::new(config, db, state)
     .layer(tower_http::compression::CompressionLayer::new())
 ```
 
+OpenAPI and a route list are generated from the builders when you ask for them (off by default):
+
+```rust
+App::new(config, db, state)
+    .openapi("/openapi.json")                                        // OpenAPI 3.1 JSON
+    .openapi_base(json!({ "info": { "title": "My API", "version": "1.0.0" } }))   // Rex adds openapi + paths
+    .routes_endpoint("/routes")                                      // ["GET /api/v1/users", ...]
+```
+
+What the document contains:
+
+- Request bodies list the fillable columns, typed from the schema. `required` comes from
+  `required()` rules; patch has no required fields.
+- Responses are the table's columns minus the view's hidden ones, plus `additionalProperties`
+  for map extras and includes.
+- Only the query features the endpoint opened are listed (`page`, `per_page`, `fields`, `sort`,
+  `q`, `with`, `trashed`), with what they allow.
+- Custom routes appear as `Custom endpoint (<handler>)`.
+
+There is no docs UI. Serve one yourself from the JSON if you need it.
+
 Use layers for HTTP concerns (CORS, compression, timeouts, request ids). Use Rex middlewares
 (section 7.7) for anything that needs `ctx.state`, the database or the route.
 
@@ -918,7 +939,7 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
-- **Other:** OpenAPI, cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
+- **Other:** a docs UI (Swagger/Scalar/Redoc), cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
   `rex new` and `rex relations suggest`.
 
 Rex has no built-in auth. Write a middleware (section 7.7).

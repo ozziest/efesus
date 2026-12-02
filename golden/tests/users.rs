@@ -147,3 +147,14 @@ async fn validation_speaks_the_clients_language() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_openapi_document_lists_the_api() {
+    each_backend(|env| async move {
+        let doc = env.client.get("/openapi.json").await.body;
+        assert_eq!(doc["info"]["title"], "Golden blog API", "[{}]", env.backend);
+        let list = &doc["paths"]["/api/v1/users"]["get"]["responses"]["200"]["content"]["application/json"]["schema"];
+        assert!(list["properties"]["data"]["items"]["properties"].get("email").is_none(), "the list view hides email");
+    })
+    .await;
+}

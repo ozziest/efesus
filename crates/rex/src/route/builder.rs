@@ -53,6 +53,19 @@ impl<S: Send + Sync + 'static> RouteBuilder<S> {
     }
 }
 
+impl<S: Send + Sync + 'static> CustomRoute<S> {
+    /// A `GET path` route answered by Rex itself (OpenAPI, route list).
+    pub(crate) fn rex_json(path: &'static str, name: &'static str, body: serde_json::Value) -> Self {
+        CustomRoute {
+            method: Method::GET,
+            path,
+            transaction: false,
+            middleware: Slot::new("middleware"),
+            handler: Arc::new(super::StaticJson { name, body: Arc::new(body) }),
+        }
+    }
+}
+
 impl<S: 'static> CustomRoute<S> {
     pub fn handler_name(&self) -> &'static str {
         self.handler.name()

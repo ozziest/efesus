@@ -30,11 +30,24 @@ pub struct App<S> {
     versions: Vec<Version<S>>,
     routes: Vec<CustomRoute<S>>,
     layers: Vec<LayerFn>,
+    openapi: Option<&'static str>,
+    openapi_base: Option<serde_json::Value>,
+    routes_endpoint: Option<&'static str>,
 }
 
 impl<S: Send + Sync + 'static> App<S> {
     pub fn new(config: AppConfig, db: Database, state: S) -> Self {
-        Self { config, db, state, versions: Vec::new(), routes: Vec::new(), layers: Vec::new() }
+        Self {
+            config,
+            db,
+            state,
+            versions: Vec::new(),
+            routes: Vec::new(),
+            layers: Vec::new(),
+            openapi: None,
+            openapi_base: None,
+            routes_endpoint: None,
+        }
     }
 
     pub fn version(mut self, version: Version<S>) -> Self {
@@ -62,6 +75,26 @@ impl<S: Send + Sync + 'static> App<S> {
         self
     }
 
+    /// Serves the OpenAPI 3.1 document at `path` (e.g. `"/openapi.json"`), generated from the
+    /// builders at build time. Only opened query features are documented. Off by default.
+    pub fn openapi(mut self, path: &'static str) -> Self {
+        self.openapi = Some(path);
+        self
+    }
+
+    /// The start of the OpenAPI document (`info`, `servers`, `components`...); Rex sets
+    /// `openapi` and `paths` on top of it.
+    pub fn openapi_base(mut self, base: serde_json::Value) -> Self {
+        self.openapi_base = Some(base);
+        self
+    }
+
+    /// Serves `["GET /api/v1/users", ...]` at `path`. Off by default.
+    pub fn routes_endpoint(mut self, path: &'static str) -> Self {
+        self.routes_endpoint = Some(path);
+        self
+    }
+
     /// Checks the whole configuration and builds the route table. Returns every problem at once.
     pub fn build(self) -> Result<BuiltApp<S>, BuildErrors> {
         let mut assembly = Assembly {
@@ -86,6 +119,15 @@ impl<S: Send + Sync + 'static> App<S> {
         }
         for route in self.routes {
             assembly.app_route(route);
+        }
+        if let Some(path) = self.openapi {
+            let doc = crate::openapi::document(&assembly.routes, self.openapi_base.as_ref());
+            assembly.app_route(CustomRoute::rex_json(path, "rex::openapi", doc));
+        }
+        if let Some(path) = self.routes_endpoint {
+            let mut list: Vec<String> = assembly.routes.iter().map(|r| format!("{} {}", r.method, r.path)).collect();
+            list.push(format!("GET {path}"));
+            assembly.app_route(CustomRoute::rex_json(path, "rex::routes", serde_json::json!(list)));
         }
 
         let Assembly { mut errors, routes, .. } = assembly;

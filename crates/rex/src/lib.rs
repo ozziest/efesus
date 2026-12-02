@@ -26,6 +26,7 @@ pub mod http;
 pub mod i18n;
 pub mod include;
 pub mod logging;
+pub(crate) mod openapi;
 pub mod parents;
 pub mod prelude;
 pub mod query;

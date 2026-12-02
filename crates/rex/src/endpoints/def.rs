@@ -88,6 +88,34 @@ impl<S> EndpointDef<S> {
         }
     }
 
+    /// The resolved output step of an endpoint that returns rows.
+    pub(crate) fn presenter(&self) -> Option<&crate::view::Presenter> {
+        match self {
+            EndpointDef::Insert(e) => Some(&e.common.presenter),
+            EndpointDef::Paginate(e) => Some(&e.common.presenter),
+            EndpointDef::ListAll(e) => Some(&e.common.presenter),
+            EndpointDef::Show(e) => Some(&e.common.presenter),
+            EndpointDef::Update(e) => Some(&e.common.presenter),
+            EndpointDef::Patch(e) => Some(&e.common.presenter),
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) | EndpointDef::Custom(_) => None,
+        }
+    }
+
+    /// True on endpoints of a nested resource.
+    pub(crate) fn has_parents(&self) -> bool {
+        match self {
+            EndpointDef::Insert(e) => !e.common.parents.is_empty(),
+            EndpointDef::Paginate(e) => !e.common.parents.is_empty(),
+            EndpointDef::ListAll(e) => !e.common.parents.is_empty(),
+            EndpointDef::Show(e) => !e.common.parents.is_empty(),
+            EndpointDef::Update(e) => !e.common.parents.is_empty(),
+            EndpointDef::Patch(e) => !e.common.parents.is_empty(),
+            EndpointDef::Delete(e) => !e.common.parents.is_empty(),
+            EndpointDef::ForceDelete(e) => !e.common.parents.is_empty(),
+            EndpointDef::Custom(_) => false,
+        }
+    }
+
     /// `.view(..)` of an endpoint that returns rows.
     pub(crate) fn view(&self) -> Option<&crate::view::View> {
         match self {

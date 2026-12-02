@@ -21,4 +21,5 @@ pub use built::BuiltApp;
 pub use config::AppConfig;
 pub use explain::RouteInfo;
 pub use resource::Resource;
+pub(crate) use route::Route;
 pub use version::Version;
