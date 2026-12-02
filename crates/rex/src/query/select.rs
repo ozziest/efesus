@@ -1,9 +1,9 @@
-use sea_query::{Cond, Condition, Expr, ExprTrait, Func, Query, SelectStatement};
+use sea_query::{Cond, Condition, Expr, ExprTrait, Func, JoinType, NullOrdering, Query, SelectStatement};
 use serde_json::Value;
 
 use super::typed::code_value;
 use crate::error::Halt;
-use crate::schema::{Column, Table};
+use crate::schema::{Column, Relation, Table};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
@@ -25,13 +25,23 @@ pub struct SelectQuery {
     cond: Condition,
     conditions: Vec<String>,
     order: Vec<(Column, Order)>,
+    /// `LEFT JOIN remote AS <relation name>` for related filters (has_one only).
+    joins: Vec<Relation>,
     limit: Option<u64>,
     offset: Option<u64>,
 }
 
 impl SelectQuery {
     pub fn new(table: &'static Table) -> Self {
-        Self { table, cond: Cond::all(), conditions: Vec::new(), order: Vec::new(), limit: None, offset: None }
+        Self {
+            table,
+            cond: Cond::all(),
+            conditions: Vec::new(),
+            order: Vec::new(),
+            joins: Vec::new(),
+            limit: None,
+            offset: None,
+        }
     }
 
     pub fn table(&self) -> &'static Table {
@@ -81,6 +91,24 @@ impl SelectQuery {
         self
     }
 
+    /// True when the query already orders by `column`.
+    pub fn is_ordered_by(&self, column: Column) -> bool {
+        self.order.iter().any(|(c, _)| *c == column)
+    }
+
+    /// `AND (<group>)`: the client's `q` filter, as one parenthesized group.
+    pub(crate) fn and_group(&mut self, group: Condition, text: String) {
+        self.cond = std::mem::replace(&mut self.cond, Cond::all()).add(group);
+        self.conditions.push(text);
+    }
+
+    /// `LEFT JOIN <remote table> AS <relation name> ON <name>.<key> = <table>.<fk>`, once per relation.
+    pub(crate) fn join(&mut self, relation: Relation) {
+        if !self.joins.contains(&relation) {
+            self.joins.push(relation);
+        }
+    }
+
     /// Human-readable conditions, for logs and tests: `["users.id = 7"]`.
     pub fn describe_conditions(&self) -> &[String] {
         &self.conditions
@@ -88,15 +116,17 @@ impl SelectQuery {
 
     pub(crate) fn select_stmt(&self) -> SelectStatement {
         let mut stmt = Query::select();
-        stmt.columns(self.table.columns.iter().map(|c| (c.table, c.name)))
-            .from(self.table.name)
-            .cond_where(self.cond.clone());
+        stmt.columns(self.table.columns.iter().map(|c| (c.table, c.name))).from(self.table.name);
+        self.add_joins(&mut stmt);
+        stmt.cond_where(self.cond.clone());
         for (column, order) in &self.order {
             let order = match order {
                 Order::Asc => sea_query::Order::Asc,
                 Order::Desc => sea_query::Order::Desc,
             };
-            stmt.order_by((column.table, column.name), order);
+            // NULLs last in both directions, on every backend (SQLite and PostgreSQL disagree
+            // by default), so the same request gives the same order everywhere.
+            stmt.order_by_with_nulls((column.table, column.name), order, NullOrdering::Last);
         }
         if let Some(limit) = self.limit {
             stmt.limit(limit);
@@ -109,8 +139,24 @@ impl SelectQuery {
 
     pub(crate) fn count_stmt(&self) -> SelectStatement {
         let mut stmt = Query::select();
-        stmt.expr(Func::count(Expr::col(sea_query::Asterisk))).from(self.table.name).cond_where(self.cond.clone());
+        stmt.expr(Func::count(Expr::col(sea_query::Asterisk))).from(self.table.name);
+        self.add_joins(&mut stmt);
+        stmt.cond_where(self.cond.clone());
         stmt
+    }
+
+    /// Joined under the relation's name, so a self-relation (categories → categories) works and
+    /// filter columns are never ambiguous. Only schema identifiers become SQL.
+    fn add_joins(&self, stmt: &mut SelectStatement) {
+        for relation in &self.joins {
+            let (local, remote) = (relation.local, relation.remote);
+            stmt.join_as(
+                JoinType::LeftJoin,
+                remote.table,
+                relation.name,
+                Expr::col((relation.name, remote.name)).equals((local.table, local.name)),
+            );
+        }
     }
 
     fn add(&mut self, expr: Expr, text: String) {

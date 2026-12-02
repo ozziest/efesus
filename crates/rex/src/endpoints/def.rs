@@ -56,6 +56,21 @@ impl<S> EndpointDef<S> {
         *target = parents.to_vec();
     }
 
+    /// True when the endpoint opened `?fields=`.
+    pub(crate) fn opens_fields(&self) -> bool {
+        self.query_rules().is_some_and(|r| r.fields != crate::query::FieldsRule::Closed)
+    }
+
+    /// The query rules of an endpoint that reads (paginate, list_all, show).
+    pub(crate) fn query_rules(&self) -> Option<&crate::query::QueryRules> {
+        match self {
+            EndpointDef::Paginate(e) => Some(&e.query),
+            EndpointDef::ListAll(e) => Some(&e.query),
+            EndpointDef::Show(e) => Some(&e.query),
+            _ => None,
+        }
+    }
+
     /// `.view(..)` of an endpoint that returns rows.
     pub(crate) fn view(&self) -> Option<&crate::view::View> {
         match self {

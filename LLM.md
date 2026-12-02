@@ -224,6 +224,10 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
 | `.view(View)` (replaces) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | |
 | `.per_page(PerPage { default, min, max })` | | ✔ | | | | | | |
+| `.fields([..])` / `.fields_any()` | | ✔ | ✔ | ✔ | | | | |
+| `.sort_by([..])` (appends) / `.default_sort([desc(c)])` | | ✔ | ✔ | | | | | |
+| `.filter(Filters)` (replaces) | | ✔ | ✔ | ✔ | | | | |
+| `.with_trashed()` (needs `soft_delete`) | | ✔ | ✔ | ✔ | | | | |
 | `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | | |
 | `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.before_update_hook/_event`, `.after_update_hook/_event` | | | | | ✔ | | | |
@@ -259,9 +263,9 @@ them:
 
 ```
 insert:   [parents.check] → form.fillable → form.validate → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
-paginate: query.parse → query.base → ▸before_query → query.paginate → ▸after_query → 200
-list_all: query.parse → query.base → ▸before_query → query.all → ▸after_query → 200
-show:     query.parse → query.base → ▸before_query → query.find(404) → ▸after_query → 200
+paginate: query.parse → query.base → ▸before_query → query.paginate (q, sort, pk; COUNT + LIMIT) → ▸after_query → [view] → 200
+list_all: query.parse → query.base → ▸before_query → query.all (q, sort, pk) → ▸after_query → [view] → 200
+show:     query.parse → query.base → ▸before_query → query.find (q; 404) → ▸after_query → [view] → 200
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
           → [form.references] → [form.touch] → ▸before_update → action.update → ▸after_update → 200
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
@@ -276,7 +280,9 @@ wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … han
 - `form.validate` runs your rules **and** the column type checks. All errors come back at once.
 - Insert and update use `RETURNING`, so the response row is the stored row, defaults included.
 - An update with an empty form runs no SQL and returns the row unchanged.
-- Paginate and list_all order by primary key ascending. list_all rejects `page` and `per_page`.
+- Paginate and list_all order by the client's `sort` (or `default_sort`), then always by the
+  primary key, so equal values never move between pages. NULLs come last on every backend.
+  list_all rejects `page` and `per_page`.
 - `update` (PUT) and `patch` (PATCH) both write only the fillable keys that were sent. The
   difference is validation:
   - `update` runs the rules on the sent fields, so a `required` field must be sent every time.
@@ -433,11 +439,11 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 |---|---|---|---|
 | insert | before_insert | `BeforeInsert` | `form: Record` |
 | insert | after_insert | `AfterInsert` | `form`, `item: Record` |
-| paginate, list_all | before_query | `ListQuery` | `query: SelectQuery`, `page: Option<PageRequest>` (`None` on list_all) |
-| paginate | after_query | `PageResult` | `result: Page` |
-| list_all | after_query | `AllResult` | `result: Vec<Record>` |
-| show | before_query | `ShowQuery` | `query` |
-| show | after_query | `ShowResult` | `item` |
+| paginate, list_all | before_query | `ListQuery` | `query: SelectQuery`, `page: Option<PageRequest>` (`None` on list_all), `conditions` |
+| paginate | after_query | `PageResult` | `conditions`, `result: Page` |
+| list_all | after_query | `AllResult` | `conditions`, `result: Vec<Record>` |
+| show | before_query | `ShowQuery` | `query`, `conditions` |
+| show | after_query | `ShowResult` | `conditions`, `item` |
 | update, patch, delete, force_delete | before_query | `ItemQuery` | `query` |
 | update, patch, delete, force_delete | after_query | `FoundItem` | `query`, `item` |
 | update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
@@ -647,8 +653,50 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 - Without `.per_page(..)`, the page size is 10. Sending `per_page` then returns 400 (`not enabled`).
 - A value outside the range returns
   `400 {"error":"Unacceptable 'per_page' value! Current value is '500'. It should be between 1-100"}`.
-- `fields`, `sort`, `q`, `with` and `trashed` on paginate/show return
-  `400 The `<name>` parameter is not enabled on this endpoint.` They are not built yet.
+- A query parameter the endpoint did not open (`fields`, `sort`, `q`, `with`, `trashed`) returns
+  `400 The `<name>` parameter is not enabled on this endpoint.`
+
+## 9.1 Query language (`fields`, `sort`, `q`, `trashed`)
+
+Everything is closed until the endpoint opens it:
+
+```rust
+paginate()
+    .fields([posts::ID, posts::TITLE, posts::CREATED_AT])      // ?fields=id,title   (.fields_any(): any column)
+    .sort_by([posts::CREATED_AT, posts::TITLE])               // ?sort=title,-created_at
+    .default_sort([desc(posts::CREATED_AT)])                  // when no ?sort; asc(..) also exists
+    .filter(Filters::new()
+        .column(posts::TITLE, Ops::TEXT)                      // =, <>, like, not like
+        .column(posts::USER_ID, [Op::Eq, Op::In])
+        .related(POST_AUTHOR, users::NAME, [Op::Eq]))         // ?q={"author.name":"Ada"} (LEFT JOIN, has_one only)
+    .with_trashed()                                           // ?trashed=true (needs Resource::soft_delete)
+```
+
+- `fields` shapes the response only. Rex still reads whole rows, so hooks and view maps see every
+  column. Picked columns that a view hides stay hidden. Values a map adds stay.
+- `q` is JSON:
+  - An object's keys join with AND; a `$or.` prefix joins with OR.
+  - An array makes groups; a group's first key prefix joins it to the group before.
+  - **AND and OR may not be mixed at one level**: `{"a":1,"$or.b":2,"c":3}` is a 400. Write
+    `[{"a":1},[{"$or.b":2},{"c":3}]]` for `a OR (b AND c)`.
+  - The client's filter is one parenthesized group, ANDed with the parent link, the soft delete
+    filter and hook conditions. `$or` cannot widen them.
+- Operator suffixes:
+  - `.$not`, `.$gt`, `.$gte`, `.$lt`, `.$lte`
+  - `.$like`, `.$notLike`, `.$iLike`, `.$notILike` (`*` becomes `%`)
+  - `.$in`, `.$notIn` (1 to 100 values), `.$between`, `.$notBetween` (`[from, to]`)
+  - A `null` value means `IS NULL`; with `.$not` it means `IS NOT NULL`.
+- `Ops`: `EQUALITY`, `COMPARE`, `RANGE`, `SET`, `NULLS`, `TEXT`, `TEXT_CI` (PostgreSQL only). An
+  allowed operator list is exact: allow `Ops::NULLS` too if clients may send `null`.
+- Values are converted to the column type: `{"age":"18"}` on an integer column is a 400. LIKE is
+  case-insensitive for ASCII on SQLite and case-sensitive on PostgreSQL; use `$iLike` on PostgreSQL.
+- Limits: at most 6 levels and 40 conditions per filter (400 beyond).
+- Hooks see the parsed request as `ctx.conditions` (`fields`, `sort`, `filter`, `trashed()`)
+  in `before_query` and can change it there. Rex applies it right after that slot.
+- Errors (400): not allowed `The filter `name >` is not allowed. Allowed on name: =, <>, like, not like`,
+  `Filtering on `email` is not allowed on this endpoint.`, `Undefined column names: x`,
+  `Invalid filter value for age: The age must be an integer.`, `Ambiguous filter: ..`,
+  `Sorting by `email` is not allowed. Allowed: name, age`, `The field `email` cannot be selected on this endpoint.`
 
 ## 10. Errors at a glance
 
@@ -671,14 +719,19 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 | REX-E001 | version name is not alphanumeric |
 | REX-E002 | version added twice |
 | REX-E003 | resource path is not one URL segment |
-| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, view.hide, a check_references foreign key) is not in the resource table |
+| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, view.hide, fields, sort_by, filter, a check_references foreign key) is not in its table |
 | REX-E011 | validation rule on a column that is not fillable |
-| REX-E013 | `force_delete` on a resource without `soft_delete` |
+| REX-E012 | LIKE operator on a non-string column |
+| REX-E013 | `force_delete` or `with_trashed` on a resource without `soft_delete` |
+| REX-E014 | `ILike`/`NotILike` outside PostgreSQL |
+| REX-E015 | ordering comparison on a NUMERIC column on SQLite |
+| REX-E020 | a related filter's relation does not start at the resource table, or is named like it |
 | REX-E016 | timestamps/touch column is not a Timestamp |
 | REX-E017 | soft_delete column (resource or parent) is not a nullable Timestamp |
 | REX-E018 | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
 | REX-E019 | nested resource: the parent link column is fillable or has rules |
 | REX-E021 | the view is for another table |
+| REX-E022 | related filter on a has_many relation |
 | REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
 
@@ -714,10 +767,9 @@ client.send_form(Method::POST, "/api/v1/users", "name=Ada&age=36").await;   // u
 
 These are planned but not built:
 
-- **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
+- **Query language:** `include`/`with` (related rows in the response).
 - **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `with_trashed`/`?trashed=true`.
 - **Relations:** only `check_references` uses them; include (`with`) and related filters do not
   exist yet.
 - **Bodies:** multipart (file upload).

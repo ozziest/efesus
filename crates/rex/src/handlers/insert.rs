@@ -59,7 +59,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
 
     let ctx = cfg.after_insert.run(ctx.into_after(item)).await?;
 
-    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req)?;
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
     Ok(Outcome {
         response: Response::json(StatusCode::CREATED, body),
         after_commit: cfg.common.commit_events.defer(&ctx),

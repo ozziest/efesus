@@ -73,6 +73,7 @@ impl<S: Send + Sync + 'static> App<S> {
                             .filter(|(kinds, _)| kinds.as_ref().is_none_or(|k| k.contains(&kind)))
                             .map(|(_, map)| map.clone())
                             .collect(),
+                        fields_of: endpoint.opens_fields().then_some(resource.table),
                     };
                     errors.extend(checks::view(
                         &format!("{at} · {}", kind.as_str()),
@@ -84,6 +85,16 @@ impl<S: Send + Sync + 'static> App<S> {
                     errors.extend(checks::endpoint(&endpoint_at, resource.table, &endpoint));
                     errors.extend(checks::needs_soft_delete(&endpoint_at, kind, resource.soft_delete));
                     errors.extend(checks::link_not_writable(&endpoint_at, &endpoint, &resource.parents));
+                    if let Some(rules) = endpoint.query_rules() {
+                        let postgres = matches!(self.db, Database::Postgres(_));
+                        errors.extend(checks::query_rules(
+                            &endpoint_at,
+                            resource.table,
+                            rules,
+                            resource.soft_delete,
+                            postgres,
+                        ));
+                    }
                     let shape = shape_of(kind);
                     let (method, path) = (shape.method.clone(), shape.path(&base, id_param));
                     let info = EndpointInfo {

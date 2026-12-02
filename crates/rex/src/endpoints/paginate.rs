@@ -2,12 +2,15 @@ use super::{Endpoint, EndpointCommon};
 use crate::context::{ListQuery, PageResult};
 use crate::hooks::{Event, Hook, Slot};
 use crate::query::PerPage;
+use crate::query::{FieldsRule, Filters, Order, QueryRules};
+use crate::schema::Column;
 use crate::view::View;
 
 /// `GET /{path}` → `200` + `{ data, pagination }`. Flow: `rex::handlers::paginate`.
 /// Rows are ordered by primary key.
 pub struct Paginate<S> {
     pub(crate) common: EndpointCommon<S, PageResult<S>>,
+    pub(crate) query: QueryRules,
     pub(crate) per_page: Option<PerPage>,
     pub(crate) before_query: Slot<ListQuery<S>>,
     pub(crate) after_query: Slot<PageResult<S>>,
@@ -18,6 +21,7 @@ pub struct Paginate<S> {
 pub fn paginate<S: Send + Sync + 'static>() -> Paginate<S> {
     Paginate {
         common: EndpointCommon::default(),
+        query: QueryRules::default(),
         per_page: None,
         before_query: Slot::new("before_query"),
         after_query: Slot::new("after_query"),
@@ -25,6 +29,45 @@ pub fn paginate<S: Send + Sync + 'static>() -> Paginate<S> {
 }
 
 impl<S: Send + Sync + 'static> Paginate<S> {
+    /// `?fields=id,name` may pick from these columns (appends). The response then has only the
+    /// picked columns; hooks and view maps still see whole rows.
+    pub fn fields(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
+        self.query.add_fields(columns);
+        self
+    }
+
+    /// `?fields=` may pick any column of the table.
+    pub fn fields_any(mut self) -> Self {
+        self.query.fields = FieldsRule::Any;
+        self
+    }
+
+    /// Opens `?q=` with these columns and operators (replaces).
+    pub fn filter(mut self, filters: Filters) -> Self {
+        self.query.filters = Some(filters);
+        self
+    }
+
+    /// Opens `?trashed=true`: soft-deleted rows are included. Needs `Resource::soft_delete`
+    /// (`REX-E013`).
+    pub fn with_trashed(mut self) -> Self {
+        self.query.with_trashed = true;
+        self
+    }
+
+    /// `?sort=name,-created_at` may use these columns (appends).
+    pub fn sort_by(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
+        self.query.add_sort_by(columns);
+        self
+    }
+
+    /// The order when the client sends no `sort`: `.default_sort([desc(CREATED_AT)])` (replaces).
+    /// The primary key is always added last, so pages are stable.
+    pub fn default_sort(mut self, order: impl IntoIterator<Item = (Column, Order)>) -> Self {
+        self.query.default_sort = order.into_iter().collect();
+        self
+    }
+
     /// The output shape of the returned rows (replaces; overrides `Resource::view`). Hooks still
     /// see the raw row.
     pub fn view(mut self, view: View) -> Self {

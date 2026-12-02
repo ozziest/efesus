@@ -45,22 +45,6 @@ pub(crate) fn slot_steps<C: Detach>(slot: &Slot<C>) -> Vec<Step> {
     slot.step_names().into_iter().map(|label| Step::new(label, "")).collect()
 }
 
-/// Query features that exist in the protocol but are not enabled on this endpoint (R5: closed
-/// by default). Using one is a 400 that names the parameter.
-pub(crate) const NOT_ENABLED: &[&str] = &["fields", "sort", "q", "with", "trashed"];
-
-/// `NOT_ENABLED` plus the page parameters: list_all has no pages.
-pub(crate) const NOT_ENABLED_WITHOUT_PAGES: &[&str] = &["fields", "sort", "q", "with", "trashed", "page", "per_page"];
-
-pub(crate) fn reject_disabled_features(req: &Request, names: &[&str]) -> Result<(), Halt> {
-    match req.query_names().find(|name| names.contains(name)) {
-        Some(name) => {
-            Err(ApiError::bad_request(format!("The `{name}` parameter is not enabled on this endpoint.")).into())
-        }
-        None => Ok(()),
-    }
-}
-
 /// Reads the item id from the path and checks it against the primary key type.
 /// `abc` for a numeric key → `400 { "error": "Unacceptable parameter: abc" }`.
 pub(crate) fn parse_id(req: &Request, endpoint: &EndpointInfo) -> Result<Value, Halt> {
@@ -181,21 +165,31 @@ pub(crate) fn columns_list(columns: &[crate::schema::Column]) -> String {
 
 /// Step `view`: the output shape of one row (nothing to do without a view or version maps).
 /// Runs after every hook, on the response only.
-pub(crate) fn present(presenter: &Presenter, record: &Record, req: &Request) -> Result<Value, Halt> {
+pub(crate) fn present(
+    presenter: &Presenter,
+    record: &Record,
+    req: &Request,
+    fields: Option<&[Column]>,
+) -> Result<Value, Halt> {
     if presenter.is_empty() {
         return Ok(record.to_json());
     }
     step("view");
-    Ok(presenter.apply(record.clone(), req)?.into_json())
+    Ok(presenter.apply(record.clone(), req, fields)?.into_json())
 }
 
 /// Step `view` for many rows.
-pub(crate) fn present_all(presenter: &Presenter, records: &[Record], req: &Request) -> Result<Vec<Record>, Halt> {
+pub(crate) fn present_all(
+    presenter: &Presenter,
+    records: &[Record],
+    req: &Request,
+    fields: Option<&[Column]>,
+) -> Result<Vec<Record>, Halt> {
     if presenter.is_empty() {
         return Ok(records.to_vec());
     }
     step("view");
-    presenter.apply_all(records, req)
+    presenter.apply_all(records, req, fields)
 }
 
 /// `--explain` line of `present`.

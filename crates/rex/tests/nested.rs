@@ -137,7 +137,7 @@ async fn explain_shows_the_check_the_filter_and_the_binding() {
         };
         let items = "/api/v1/users/{user_id}/posts";
         assert_eq!(detail("GET", items, "parents.check"), "users.id = {user_id}");
-        assert_eq!(detail("GET", items, "query.base"), "WHERE user_id = {user_id} ORDER BY pk ASC");
+        assert_eq!(detail("GET", items, "query.base"), "WHERE user_id = {user_id}");
         assert_eq!(detail("POST", items, "form.bind_parent"), "posts.user_id = {user_id}");
         let nested = "/api/v1/users/{user_id}/posts/{post_id}/comments";
         assert_eq!(

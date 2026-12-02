@@ -105,7 +105,7 @@ async fn explain_shows_the_filter_and_the_soft_delete() {
                 .map(|s| s.detail)
                 .unwrap_or_default()
         };
-        assert_eq!(detail("GET", "/api/v1/notes", "query.base"), "WHERE deleted_at IS NULL ORDER BY pk ASC");
+        assert_eq!(detail("GET", "/api/v1/notes", "query.base"), "WHERE deleted_at IS NULL");
         assert_eq!(detail("GET", "/api/v1/notes/{id}", "query.base"), "WHERE pk = {id} AND deleted_at IS NULL");
         assert_eq!(
             detail("DELETE", "/api/v1/notes/{id}", "action.delete"),

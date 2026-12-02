@@ -5,6 +5,7 @@ use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
 use crate::parents::Parent;
+use crate::query::{FieldsRule, Op, QueryRules};
 use crate::schema::{Column, ColumnType, Relation, RelationKind, Table};
 use crate::view::View;
 
@@ -286,4 +287,115 @@ pub(crate) fn view(at: &str, table: &Table, view: Option<&View>) -> Vec<BuildErr
         belongs(at, table, "view.hide", *column, &mut errors);
     }
     errors
+}
+
+/// Query features of a reading endpoint: their columns belong to the table, their operators fit
+/// the column types and the backend, related filters use has_one relations of this table.
+pub(crate) fn query_rules(
+    at: &str,
+    table: &Table,
+    rules: &QueryRules,
+    soft_delete: Option<Column>,
+    postgres: bool,
+) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    if let FieldsRule::List(list) = &rules.fields {
+        list.iter().for_each(|c| belongs(at, table, "fields", *c, &mut errors));
+    }
+    rules.sort_by.iter().for_each(|c| belongs(at, table, "sort_by", *c, &mut errors));
+    rules.default_sort.iter().for_each(|(c, _)| belongs(at, table, "default_sort", *c, &mut errors));
+    if rules.with_trashed && soft_delete.is_none() {
+        errors.push(BuildError::new(
+            "REX-E013",
+            at,
+            "with_trashed needs soft delete, but this resource has none.",
+            "add `.soft_delete(DELETED_AT)` to the resource, or remove with_trashed.",
+        ));
+    }
+    if let Some(filters) = &rules.filters {
+        for (column, ops) in &filters.columns {
+            belongs(at, table, "filter", *column, &mut errors);
+            filter_ops(at, &column.qualified(), *column, ops, postgres, &mut errors);
+        }
+        for (relation, column, ops) in &filters.related {
+            let name = format!("{}.{}", relation.name, column.name);
+            if relation.kind != RelationKind::HasOne {
+                errors.push(BuildError::new(
+                    "REX-E022",
+                    at,
+                    format!(
+                        "filter: `{}` is has_many; a related filter needs one row per row (has_one).",
+                        relation.name
+                    ),
+                    "use a has_one relation of this table, or filter in a before_query hook.",
+                ));
+                continue;
+            }
+            if relation.local.table != table.name || relation.name == table.name {
+                errors.push(BuildError::new(
+                    "REX-E020",
+                    at,
+                    format!(
+                        "filter: relation `{}` ({}) must start at {} and be named differently from it.",
+                        relation.name,
+                        relation.describe(),
+                        table.name
+                    ),
+                    format!("use a relation whose first column is a {} column.", table.name),
+                ));
+                continue;
+            }
+            if column.table != relation.remote.table {
+                errors.push(BuildError::new(
+                    "REX-E010",
+                    at,
+                    format!(
+                        "filter: {} is not a column of {} (relation `{}`).",
+                        column.qualified(),
+                        relation.remote.table,
+                        relation.name
+                    ),
+                    format!("use a {} column.", relation.remote.table),
+                ));
+                continue;
+            }
+            filter_ops(at, &name, *column, ops, postgres, &mut errors);
+        }
+    }
+    errors
+}
+
+/// REX-E012 (LIKE on a non-string column), REX-E014 (ILIKE outside PostgreSQL), REX-E015
+/// (ordering comparisons on SQLite NUMERIC, which compares text).
+fn filter_ops(at: &str, name: &str, column: Column, ops: &[Op], postgres: bool, errors: &mut Vec<BuildError>) {
+    for op in ops {
+        if op.is_like() && !column.ty.is_text() {
+            errors.push(BuildError::new(
+                "REX-E012",
+                at,
+                format!(
+                    "filter: {} is only allowed on string columns, but {name} is {}.",
+                    op.label(),
+                    column.ty.label()
+                ),
+                format!("remove {} from {name}, or use Ops::COMPARE.", op.label()),
+            ));
+        }
+        if op.is_case_insensitive() && !postgres {
+            errors.push(BuildError::new(
+                "REX-E014",
+                at,
+                format!("filter: {} on {name} needs PostgreSQL.", op.label()),
+                "use Op::Like on SQLite (it is case-insensitive for ASCII there).",
+            ));
+        }
+        if op.is_ordering() && !postgres && column.ty == ColumnType::Numeric {
+            errors.push(BuildError::new(
+                "REX-E015",
+                at,
+                format!("filter: {} on {name} would compare NUMERIC as text on SQLite.", op.label()),
+                "allow only Ops::EQUALITY / Ops::SET on this column with SQLite.",
+            ));
+        }
+    }
 }

@@ -15,7 +15,7 @@ use super::{
 };
 use crate::db::Db;
 use crate::http::Request;
-use crate::query::{Page, SelectQuery};
+use crate::query::{Conditions, Page, SelectQuery};
 use crate::record::Record;
 
 impl<S> RequestCtx<S> {
@@ -27,31 +27,67 @@ impl<S> RequestCtx<S> {
 impl<S> ListQuery<S> {
     /// `page` is `None` (as on list_all); set `ctx.page = Some(..)` to test a paginate hook.
     pub fn test(state: S, endpoint: EndpointInfo, query: SelectQuery) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, query, page: None }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            query,
+            page: None,
+            conditions: Conditions::default(),
+        }
     }
 }
 
 impl<S> PageResult<S> {
     pub fn test(state: S, endpoint: EndpointInfo, result: Page) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, result }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            conditions: Conditions::default(),
+            result,
+        }
     }
 }
 
 impl<S> AllResult<S> {
     pub fn test(state: S, endpoint: EndpointInfo, result: Vec<Record>) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, result }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            conditions: Conditions::default(),
+            result,
+        }
     }
 }
 
 impl<S> ShowQuery<S> {
     pub fn test(state: S, endpoint: EndpointInfo, query: SelectQuery) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, query }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            query,
+            conditions: Conditions::default(),
+        }
     }
 }
 
 impl<S> ShowResult<S> {
     pub fn test(state: S, endpoint: EndpointInfo, item: Record) -> Self {
-        Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint, item }
+        Self {
+            req: Request::test(),
+            db: Db::lazy_for_tests(),
+            state: Arc::new(state),
+            endpoint,
+            conditions: Conditions::default(),
+            item,
+        }
     }
 }
 

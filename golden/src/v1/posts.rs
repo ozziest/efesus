@@ -6,6 +6,7 @@ use super::hooks;
 use crate::app::Resource;
 use crate::relations::POST_AUTHOR;
 use crate::schema::posts::{self, CREATED_AT, DELETED_AT, UPDATED_AT};
+use crate::schema::users;
 use crate::{forms, middlewares, presets};
 
 pub fn resource() -> Resource {
@@ -20,6 +21,16 @@ pub fn resource() -> Resource {
         .add(
             presets::standard_list()
                 .per_page(PerPage { default: 20, min: 1, max: 50 }) // overrides the preset
+                .fields([posts::ID, posts::TITLE, posts::USER_ID, CREATED_AT])
+                .sort_by([CREATED_AT, posts::TITLE])
+                .default_sort([desc(CREATED_AT)]) // newest first
+                .filter(
+                    Filters::new().column(posts::TITLE, Ops::TEXT).column(posts::USER_ID, Ops::EQUALITY).related(
+                        POST_AUTHOR,
+                        users::NAME,
+                        [Op::Eq],
+                    ), // ?q={"author.name":"Ada"}
+                )
                 .before_query_hook(hooks::posts::only_published),
         )
         .add(show().before_query_hook(hooks::posts::only_published_item))

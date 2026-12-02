@@ -95,3 +95,29 @@ async fn a_users_posts_live_under_the_user() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn readers_can_sort_filter_and_pick_fields() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        for title in ["First", "Second"] {
+            let body = json!({ "user_id": ada, "title": title, "body": "...", "published": true });
+            assert_eq!(env.client.post("/api/v1/posts", body).await.status, 201);
+        }
+        let list = env.client.get("/api/v1/posts?fields=title").await;
+        assert_eq!(
+            list.body["data"],
+            json!([{ "title": "Second" }, { "title": "First" }]),
+            "[{}] newest first",
+            env.backend
+        );
+
+        let by_title = env.client.get("/api/v1/posts?sort=title&fields=title").await;
+        assert_eq!(by_title.body["data"][0]["title"], "First");
+
+        let q = "%7B%22author.name%22%3A%22Author%22%2C%22title.%24like%22%3A%22F*%22%7D"; // {"author.name":"Author","title.$like":"F*"}
+        let filtered = env.client.get(&format!("/api/v1/posts?q={q}")).await;
+        assert_eq!(filtered.body["pagination"]["total"], 1, "[{}] {}", env.backend, filtered.text);
+    })
+    .await;
+}

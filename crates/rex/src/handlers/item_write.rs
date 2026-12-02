@@ -87,7 +87,7 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemW
 
     let ctx = cfg.after_write.run(ctx.into_after(updated)).await?;
 
-    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req)?;
+    let body = present(&cfg.common.presenter, &ctx.item, &ctx.req, None)?;
     Ok(Outcome { response: Response::json(StatusCode::OK, body), after_commit: cfg.common.commit_events.defer(&ctx) })
 }
 

@@ -1,11 +1,14 @@
 use super::{Endpoint, EndpointCommon};
 use crate::context::{ShowQuery, ShowResult};
 use crate::hooks::{Event, Hook, Slot};
+use crate::query::{FieldsRule, Filters, QueryRules};
+use crate::schema::Column;
 use crate::view::View;
 
 /// `GET /{path}/{id}` → `200` + the row. Flow: `rex::handlers::show`.
 pub struct Show<S> {
     pub(crate) common: EndpointCommon<S, ShowResult<S>>,
+    pub(crate) query: QueryRules,
     pub(crate) before_query: Slot<ShowQuery<S>>,
     pub(crate) after_query: Slot<ShowResult<S>>,
 }
@@ -14,12 +17,39 @@ pub struct Show<S> {
 pub fn show<S: Send + Sync + 'static>() -> Show<S> {
     Show {
         common: EndpointCommon::default(),
+        query: QueryRules::default(),
         before_query: Slot::new("before_query"),
         after_query: Slot::new("after_query"),
     }
 }
 
 impl<S: Send + Sync + 'static> Show<S> {
+    /// `?fields=id,name` may pick from these columns (appends). The response then has only the
+    /// picked columns; hooks and view maps still see whole rows.
+    pub fn fields(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
+        self.query.add_fields(columns);
+        self
+    }
+
+    /// `?fields=` may pick any column of the table.
+    pub fn fields_any(mut self) -> Self {
+        self.query.fields = FieldsRule::Any;
+        self
+    }
+
+    /// Opens `?q=` with these columns and operators (replaces).
+    pub fn filter(mut self, filters: Filters) -> Self {
+        self.query.filters = Some(filters);
+        self
+    }
+
+    /// Opens `?trashed=true`: soft-deleted rows are included. Needs `Resource::soft_delete`
+    /// (`REX-E013`).
+    pub fn with_trashed(mut self) -> Self {
+        self.query.with_trashed = true;
+        self
+    }
+
     /// The output shape of the returned rows (replaces; overrides `Resource::view`). Hooks still
     /// see the raw row.
     pub fn view(mut self, view: View) -> Self {

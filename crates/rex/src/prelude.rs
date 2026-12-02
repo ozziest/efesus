@@ -11,7 +11,7 @@ pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
 pub use crate::http::{Request, Response, StatusCode};
 pub use crate::parents::Parent;
-pub use crate::query::{Order, PerPage, SelectQuery};
+pub use crate::query::{Filters, Op, Ops, Order, PerPage, SelectQuery, asc, desc};
 pub use crate::record::Record;
 pub use crate::rules::Rules;
 pub use crate::schema::{Column, Table};
