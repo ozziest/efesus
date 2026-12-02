@@ -94,3 +94,20 @@ async fn deleting_needs_the_admin_token() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn patch_changes_only_what_was_sent() {
+    each_backend(|env| async move {
+        let created = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada", "age": 36 })).await;
+        let id = created.body["id"].as_i64().unwrap_or_default();
+
+        // `name` is required, but PATCH validates the stored row + the sent fields.
+        let r = env.client.patch(&format!("/api/v1/users/{id}"), json!({ "age": 37 })).await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!((r.body["name"].as_str(), r.body["age"].as_i64()), (Some("Ada"), Some(37)));
+
+        let r = env.client.patch(&format!("/api/v1/users/{id}"), json!({ "age": 7 })).await;
+        assert_eq!(r.body["errors"]["age"][0], "The age field must be between 13 and 130.", "[{}]", env.backend);
+    })
+    .await;
+}

@@ -83,4 +83,13 @@ impl Record {
     pub fn get_named(&self, name: &str) -> Option<&Value> {
         self.map.get(name)
     }
+
+    /// A copy of this record with `other`'s fields on top (`patch` validates `item.merged(&form)`).
+    pub fn merged(&self, other: &Record) -> Record {
+        let mut map = self.map.clone();
+        for (key, value) in &other.map {
+            map.insert(key.clone(), value.clone());
+        }
+        Record { map }
+    }
 }

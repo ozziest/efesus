@@ -49,6 +49,12 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
         }
+        EndpointDef::Patch(e) => {
+            form(at, table, &e.form, &mut errors);
+            if let Some(column) = e.touch {
+                timestamp_column(at, table, "touch", column, &mut errors);
+            }
+        }
         EndpointDef::Paginate(_) | EndpointDef::Show(_) | EndpointDef::Delete(_) => {}
     }
     errors

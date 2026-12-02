@@ -22,6 +22,7 @@ pub(crate) fn method_of(kind: EndpointKind) -> (Method, bool) {
         EndpointKind::Paginate => (Method::GET, false),
         EndpointKind::Show => (Method::GET, true),
         EndpointKind::Update => (Method::PUT, true),
+        EndpointKind::Patch => (Method::PATCH, true),
         EndpointKind::Delete => (Method::DELETE, true),
     }
 }
@@ -45,6 +46,7 @@ pub(crate) fn handler_name(kind: EndpointKind) -> &'static str {
         EndpointKind::Paginate => "rex::handlers::paginate",
         EndpointKind::Show => "rex::handlers::show",
         EndpointKind::Update => "rex::handlers::update",
+        EndpointKind::Patch => "rex::handlers::patch",
         EndpointKind::Delete => "rex::handlers::delete",
     }
 }

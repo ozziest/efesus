@@ -20,6 +20,7 @@ pub fn resource() -> Resource {
         .add(presets::standard_list())
         .add(show())
         .add(update().form(forms::user_update()).touch(UPDATED_AT))
+        .add(patch().form(forms::user_update()).touch(UPDATED_AT)) // rules see the row + the sent fields
         .add(
             presets::transactional(delete())
                 .middleware(middlewares::require_admin)

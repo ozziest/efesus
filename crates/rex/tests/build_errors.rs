@@ -16,6 +16,7 @@ async fn reports_all_problems_at_once() {
                 .timestamps(users::NAME, users::UPDATED_AT),
         ) // REX-E016
         .add(update().fillable([users::NAME]).touch(posts::TITLE)) // REX-E010
+        .add(patch().fillable([users::NAME]).validate(Rules::new().field(users::AGE, [required()]))) // REX-E011
         .add(show())
         .add(show()); // REX-E030
     let result = App::new(AppConfig::default(), Database::lazy_for_tests(), ())
@@ -27,7 +28,10 @@ async fn reports_all_problems_at_once() {
     let errors = result.err().expect("build must fail");
     let mut codes = errors.codes();
     codes.sort_unstable();
-    assert_eq!(codes, ["REX-E001", "REX-E002", "REX-E003", "REX-E010", "REX-E010", "REX-E011", "REX-E016", "REX-E030"]);
+    assert_eq!(
+        codes,
+        ["REX-E001", "REX-E002", "REX-E003", "REX-E010", "REX-E010", "REX-E011", "REX-E011", "REX-E016", "REX-E030"]
+    );
 
     let text = errors.to_string();
     assert!(text.contains("error[REX-E010] v1 · users · insert"), "{text}");

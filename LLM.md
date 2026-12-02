@@ -177,6 +177,7 @@ pub fn resource() -> Resource {
         .add(presets::standard_list())
         .add(show())
         .add(update().form(forms::user_update()).touch(UPDATED_AT))
+        .add(patch().form(forms::user_update()).touch(UPDATED_AT))
         .add(delete()
             .transaction()
             .middleware(middlewares::require_admin)        // 401 before anything else runs
@@ -195,6 +196,7 @@ pub fn version() -> Version {
 | `paginate()` | `GET /{prefix}/{version}/{path}` | `200` + `{ data, pagination }` |
 | `show()` | `GET .../{path}/{id}` | `200` + row |
 | `update()` | `PUT .../{path}/{id}` | `200` + row |
+| `patch()` | `PATCH .../{path}/{id}` | `200` + row |
 | `delete()` | `DELETE .../{path}/{id}` | `204`, empty body |
 
 `{id}` takes the primary key column name by default. `Resource::id_param("user_id")` renames it.
@@ -202,21 +204,22 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 
 ### 6.1 Builder methods (a method missing from a row does not exist on that type and will not compile)
 
-| Method | insert | paginate | show | update | delete |
-|---|---|---|---|---|---|
-| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.fillable([..])` (appends) | ✔ | | | ✔ | |
-| `.validate(Rules)` (replaces) | ✔ | | | ✔ | |
-| `.form(Form)` (replaces fillable + rules) | ✔ | | | ✔ | |
-| `.timestamps(created, updated)` | ✔ | | | | |
-| `.touch(updated)` | | | | ✔ | |
-| `.per_page(PerPage { default, min, max })` | | ✔ | | | |
-| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | |
-| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ |
-| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | ✔ | |
-| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | ✔ |
+| Method | insert | paginate | show | update | patch | delete |
+|---|---|---|---|---|---|---|
+| `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.fillable([..])` (appends) | ✔ | | | ✔ | ✔ | |
+| `.validate(Rules)` (replaces) | ✔ | | | ✔ | ✔ | |
+| `.form(Form)` (replaces fillable + rules) | ✔ | | | ✔ | ✔ | |
+| `.timestamps(created, updated)` | ✔ | | | | | |
+| `.touch(updated)` | | | | ✔ | ✔ | |
+| `.per_page(PerPage { default, min, max })` | | ✔ | | | | |
+| `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | |
+| `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.before_update_hook/_event`, `.after_update_hook/_event` | | | | ✔ | | |
+| `.before_patch_hook/_event`, `.after_patch_hook/_event` | | | | | ✔ | |
+| `.before_delete_hook/_event`, `.after_delete_hook/_event` | | | | | | ✔ |
 
 List methods (`fillable`, hooks, events) append in call order. Scalar methods (`per_page`,
 `validate`, `form`, `touch`, `timestamps`) replace, so the last call wins. Because of this, a
@@ -242,6 +245,7 @@ paginate: query.parse → query.base → ▸before_query → query.paginate → 
 show:     query.parse → query.base → ▸before_query → query.find(404) → ▸after_query → 200
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
           → [form.touch] → ▸before_update → action.update → ▸after_update → 200
+patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
 wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … handler …
           → [transaction.commit | transaction.rollback] → after_commit events
@@ -251,7 +255,12 @@ wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … han
 - Insert and update use `RETURNING`, so the response row is the stored row, defaults included.
 - An update with an empty form runs no SQL and returns the row unchanged.
 - Paginate orders by primary key ascending.
-- `update` is PUT: only the fillable keys that were sent are written.
+- `update` (PUT) and `patch` (PATCH) both write only the fillable keys that were sent. The
+  difference is validation:
+  - `update` runs the rules on the sent fields, so a `required` field must be sent every time.
+  - `patch` runs the rules on the stored row with the sent fields on top, so a client can send
+    `{"age": 40}` alone. Sending `null` replaces the stored value for validation too.
+  - Column type checks run on the sent fields in both.
 
 ---
 
@@ -315,9 +324,10 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | paginate | after_query | `PageResult` | `result: Page` |
 | show | before_query | `ShowQuery` | `query` |
 | show | after_query | `ShowResult` | `item` |
-| update, delete | before_query | `ItemQuery` | `query` |
-| update, delete | after_query | `FoundItem` | `query`, `item` |
+| update, patch, delete | before_query | `ItemQuery` | `query` |
+| update, patch, delete | after_query | `FoundItem` | `query`, `item` |
 | update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
+| patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields) |
 | delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
 | any | middleware (hook only, section 7.7) | `RequestCtx` | – |
 | any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
@@ -328,7 +338,8 @@ These are the common fields:
   `method()`, `path()`, `extension::<T>()` and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
-- `ctx.endpoint`: `version`, `resource`, `kind`, `table` and `id_param`.
+- `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `Show`,
+  `Update`, `Patch`, `Delete`), `table` and `id_param`.
 
 ### 7.3 What a hook returns
 
@@ -540,7 +551,7 @@ assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
 These are planned but not built:
 
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
-- **Endpoints:** `patch`, `list_all`, `force_delete`, `search`, `upsert`, `custom(..)` endpoints
+- **Endpoints:** `list_all`, `force_delete`, `search`, `upsert`, `custom(..)` endpoints
   and routes.
 - **Resource features:** `soft_delete`, `.under(Parent)`, `View`/hidden fields,
   `check_references`. For now a `before_insert` hook does the reference check (see

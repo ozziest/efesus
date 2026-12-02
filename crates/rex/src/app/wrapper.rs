@@ -75,6 +75,7 @@ async fn execute<S: Send + Sync + 'static>(
         EndpointDef::Paginate(cfg) => handlers::paginate(ctx, cfg).await,
         EndpointDef::Show(cfg) => handlers::show(ctx, cfg).await,
         EndpointDef::Update(cfg) => handlers::update(ctx, cfg).await,
+        EndpointDef::Patch(cfg) => handlers::patch(ctx, cfg).await,
         EndpointDef::Delete(cfg) => handlers::delete(ctx, cfg).await,
     }
 }

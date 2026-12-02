@@ -1,0 +1,42 @@
+use super::item_write::{self, ItemWrite, RulesOn};
+use super::shared::{Outcome, Step};
+use crate::context::RequestCtx;
+use crate::endpoints::Patch;
+use crate::error::Halt;
+
+/// `PATCH /{path}/{id}`
+///
+/// 1. `query.base`      WHERE pk = {id}
+/// 2. ▸ before_query    ctx: ItemQuery
+/// 3. `query.find`      → 404
+/// 4. ▸ after_query     ctx: FoundItem
+/// 5. `form.fillable`   body → form, only fillable keys
+/// 6. `form.validate`   rules on {item + form}, column types on the form → 400 `{ errors }`
+/// 7. `form.touch`      [.touch]
+/// 8. ▸ before_patch    ctx: BeforeUpdate (`form` = only the sent fields)
+/// 9. `action.update`   UPDATE .. WHERE pk RETURNING all columns → item (no SQL if the form is empty)
+/// 10. ▸ after_patch    ctx: AfterUpdate
+/// 11. respond 200 with the item
+///
+/// The code is shared with `update` (`handlers/item_write.rs`); only step 6 differs.
+pub async fn patch<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Patch<S>) -> Result<Outcome, Halt> {
+    item_write::run(ctx, parts(cfg)).await
+}
+
+/// The steps of `patch` for this config, in order.
+pub fn describe_patch<S: Send + Sync + 'static>(cfg: &Patch<S>) -> Vec<Step> {
+    item_write::describe(parts(cfg))
+}
+
+fn parts<S>(cfg: &Patch<S>) -> ItemWrite<'_, S> {
+    ItemWrite {
+        common: &cfg.common,
+        form: &cfg.form,
+        touch: cfg.touch,
+        before_query: &cfg.before_query,
+        after_query: &cfg.after_query,
+        before_write: &cfg.before_patch,
+        after_write: &cfg.after_patch,
+        rules_on: RulesOn::ItemAndForm,
+    }
+}

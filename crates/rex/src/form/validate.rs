@@ -12,7 +12,13 @@ use crate::value::to_typed;
 /// Type checks always run, even without rules: they protect data integrity (`The age must be an
 /// integer.`, `The name must be at most 50 characters.`), while rules are business rules.
 pub fn validate(table: &Table, rules: Option<&Rules>, form: &Record) -> Result<(), ApiError> {
-    let mut errors: Map<String, Value> = rules.map(|r| r.check(form)).unwrap_or_default();
+    validate_on(table, rules, form, form)
+}
+
+/// Like `validate`, but the rules see `subject` (for `patch`: the current row merged with the
+/// form), while the type checks still run on the sent `form` only.
+pub fn validate_on(table: &Table, rules: Option<&Rules>, subject: &Record, form: &Record) -> Result<(), ApiError> {
+    let mut errors: Map<String, Value> = rules.map(|r| r.check(subject)).unwrap_or_default();
     for (key, value) in form.as_map() {
         let Some(column) = table.find(key) else { continue };
         if let Err(type_error) = to_typed(column, value) {

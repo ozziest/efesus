@@ -10,4 +10,4 @@ mod validate;
 pub use fillable::pick;
 pub use spec::Form;
 pub use timestamps::stamp;
-pub use validate::validate;
+pub use validate::{validate, validate_on};

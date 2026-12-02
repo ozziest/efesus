@@ -7,6 +7,7 @@ pub enum EndpointKind {
     Paginate,
     Show,
     Update,
+    Patch,
     Delete,
 }
 
@@ -17,6 +18,7 @@ impl EndpointKind {
             EndpointKind::Paginate => "paginate",
             EndpointKind::Show => "show",
             EndpointKind::Update => "update",
+            EndpointKind::Patch => "patch",
             EndpointKind::Delete => "delete",
         }
     }

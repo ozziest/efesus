@@ -34,6 +34,7 @@ pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInf
         EndpointDef::Paginate(cfg) => (handlers::describe_paginate(cfg), cfg.common.commit_events.step_names()),
         EndpointDef::Show(cfg) => (handlers::describe_show(cfg), cfg.common.commit_events.step_names()),
         EndpointDef::Update(cfg) => (handlers::describe_update(cfg), cfg.common.commit_events.step_names()),
+        EndpointDef::Patch(cfg) => (handlers::describe_patch(cfg), cfg.common.commit_events.step_names()),
         EndpointDef::Delete(cfg) => (handlers::describe_delete(cfg), cfg.common.commit_events.step_names()),
     };
     steps.extend(handler_steps);

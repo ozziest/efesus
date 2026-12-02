@@ -39,7 +39,7 @@ pub use context::{
     FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ShowQuery, ShowResult,
 };
 pub use db::{Database, Db};
-pub use endpoints::{Delete, Endpoint, Insert, Paginate, Show, Update};
+pub use endpoints::{Delete, Endpoint, Insert, Paginate, Patch, Show, Update};
 pub use error::{ApiError, BuildError, BuildErrors, Error, Halt, HookResult, TaskResult};
 
 /// Re-exported so projects do not need their own `serde_json` dependency for `json!`.

@@ -97,6 +97,18 @@ fn app(db: Database) -> rex::BuiltApp<()> {
                 .after_commit_event(au_event),
         )
         .add(
+            patch()
+                .fillable([users::NAME])
+                .validate(Rules::new().field(users::NAME, [required()]))
+                .touch(users::UPDATED_AT)
+                .before_query_hook(iq)
+                .after_query_hook(fi)
+                .before_patch_hook(bu)
+                .after_patch_event(au_event)
+                .after_patch_hook(au)
+                .after_commit_event(au_event),
+        )
+        .add(
             delete()
                 .transaction()
                 .before_query_hook(iq)
@@ -133,6 +145,10 @@ async fn recorded_steps_equal_describe() {
         let r = client.put("/api/v1/users/1", json!({ "name": "Ada L." })).await;
         assert_eq!(r.status, 200, "{}", r.text);
         assert_eq!(r.steps(), described(&app, "PUT", "/api/v1/users/{id}"), "[{}] update", t.name);
+
+        let r = client.patch("/api/v1/users/1", json!({ "name": "Ada" })).await;
+        assert_eq!(r.status, 200, "{}", r.text);
+        assert_eq!(r.steps(), described(&app, "PATCH", "/api/v1/users/{id}"), "[{}] patch", t.name);
 
         let r = client.delete("/api/v1/users/1").await;
         assert_eq!(r.status, 204);

@@ -6,7 +6,7 @@
 
 pub use crate::app::{App, AppConfig, Resource, Version};
 pub use crate::db::{Database, Db};
-pub use crate::endpoints::{Endpoint, delete, insert, paginate, show, update};
+pub use crate::endpoints::{Endpoint, delete, insert, paginate, patch, show, update};
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
 pub use crate::http::{Request, Response, StatusCode};

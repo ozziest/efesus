@@ -45,6 +45,7 @@ mod def;
 mod delete;
 mod insert;
 mod paginate;
+mod patch;
 mod show;
 mod update;
 
@@ -53,5 +54,6 @@ pub use def::EndpointDef;
 pub use delete::{Delete, delete};
 pub use insert::{Insert, insert};
 pub use paginate::{Paginate, paginate};
+pub use patch::{Patch, patch};
 pub use show::{Show, show};
 pub use update::{Update, update};
