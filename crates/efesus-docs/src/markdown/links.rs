@@ -72,6 +72,7 @@ mod tests {
             rel: rel.into(),
             section: 0,
             slug: String::new(),
+            path: url.into(),
             url: url.into(),
             title: String::new(),
             description: String::new(),

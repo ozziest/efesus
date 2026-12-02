@@ -11,6 +11,9 @@ pub struct SiteView {
     pub description: String,
     pub version: String,
     pub github: String,
+    /// The site's `base_path`: empty, or `/efesus`. Templates put it before every site path:
+    /// `{{ site.base }}/assets/css/base.css`.
+    pub base: String,
     /// Header links, already resolved to URLs.
     pub nav: Vec<LinkView>,
     /// The first page of the docs.
@@ -80,6 +83,7 @@ pub fn site_view(config: &SiteConfig, nav: Vec<LinkView>, docs_url: String) -> S
         description: config.description.clone(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         github: config.github.clone(),
+        base: config.base_path.clone(),
         nav,
         docs_url,
     }

@@ -23,7 +23,10 @@ pub struct Page {
     /// Index into [`Content::sections`].
     pub section: usize,
     pub slug: String,
-    /// The page's URL path: `/docs/business-logic/hooks-and-events/`.
+    /// The page's path inside the site: `/docs/business-logic/hooks-and-events/`. The output
+    /// folder comes from it.
+    pub path: String,
+    /// The URL links use: [`Page::path`] after the site's `base_path`.
     pub url: String,
     pub title: String,
     pub description: String,

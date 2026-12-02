@@ -22,6 +22,8 @@ use templates::Templates;
 pub struct BuildReport {
     pub pages: usize,
     pub files: usize,
+    /// The site's `base_path`, for the preview server.
+    pub base_path: String,
 }
 
 /// Reads `website/`, checks everything, and replaces `website/dist`.
@@ -32,7 +34,10 @@ pub fn build(paths: &Paths) -> Result<BuildReport, BuildErrors> {
         SiteConfig::load(&paths.site_config, paths.display(&paths.site_config)).map_err(|e| errors.push(e)).ok();
     // Pages with problems are left out, and the rest are still checked, so one run reports
     // every problem. Nothing is written while any problem is left.
-    let content = content::load(paths, &mut errors);
+    // With broken settings the pages are still checked (as if served from the root), so one run
+    // reports every problem.
+    let base_path = config.as_ref().map(|config| config.base_path.as_str()).unwrap_or("");
+    let content = content::load(paths, base_path, &mut errors);
     let templates = Templates::load(paths, &mut errors);
     let Some(config) = config else {
         return Err(errors);
@@ -48,7 +53,7 @@ pub fn build(paths: &Paths) -> Result<BuildReport, BuildErrors> {
     }
 
     output.write(&paths.dist, paths)?;
-    Ok(BuildReport { pages: content.pages.len(), files: output.file_count() })
+    Ok(BuildReport { pages: content.pages.len(), files: output.file_count(), base_path: config.base_path })
 }
 
 /// Header links: a content file becomes its page URL; a site path must be a page the build writes.
@@ -59,7 +64,7 @@ fn resolve_site(config: &SiteConfig, content: &Content, paths: &Paths, errors: &
         let url = if link.href.ends_with(".md") && !link.href.starts_with('/') {
             content.page_by_rel(&link.href).map(|page| page.url.clone())
         } else if link.href == "/" || link.href == "/LLM.md" {
-            Some(link.href.clone())
+            Some(format!("{}{}", config.base_path, link.href))
         } else {
             None
         };
@@ -107,7 +112,7 @@ fn render_pages(
         let page_context = PageContext { site, nav: context::nav(content, Some(index)), page: view };
         match templates.render("page.html", &page_context) {
             Ok(html) => {
-                let dir = page.url.trim_matches('/');
+                let dir = page.path.trim_matches('/');
                 output.add(format!("{dir}/index.html"), html);
                 output.add(format!("{dir}/index.md"), rendered.markdown);
             }

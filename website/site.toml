@@ -4,7 +4,12 @@ title = "Efesus"
 description = "Efesus turns database tables into REST endpoints in Rust. Every endpoint is written out in code you can read, review and trust."
 
 # The repository URL. Leave it empty to hide the GitHub links.
-github = ""
+github = "https://github.com/ozziest/efesus"
+
+# The folder the site is served from. GitHub Pages serves this repository's site at
+# https://ozziest.github.io/efesus/, so every URL starts with /efesus. Leave it empty when the
+# site is served from the root of a domain.
+base_path = "/efesus"
 
 # Header links: a content file, or a site path.
 nav = [

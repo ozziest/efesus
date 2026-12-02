@@ -8,16 +8,16 @@
 <title>{% block title %}{{ site.title }}{% endblock %}</title>
 <meta name="description" content="{% block description %}{{ site.description }}{% endblock %}">
 <meta name="theme-color" content="#04030b">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/tokens.css">
-<link rel="stylesheet" href="/assets/css/base.css">
-<link rel="stylesheet" href="/assets/css/header.css">
+<link rel="icon" href="{{ site.base }}/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="{{ site.base }}/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ site.base }}/assets/css/tokens.css">
+<link rel="stylesheet" href="{{ site.base }}/assets/css/base.css">
+<link rel="stylesheet" href="{{ site.base }}/assets/css/header.css">
 {% block styles %}{% endblock %}
-<link rel="stylesheet" href="/assets/css/search.css">
-<script src="/assets/js/copy.js" defer></script>
-<script src="/assets/js/menu.js" defer></script>
-<script src="/assets/js/search.js" defer></script>
+<link rel="stylesheet" href="{{ site.base }}/assets/css/search.css">
+<script src="{{ site.base }}/assets/js/copy.js" defer></script>
+<script src="{{ site.base }}/assets/js/menu.js" defer></script>
+<script src="{{ site.base }}/assets/js/search.js" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>

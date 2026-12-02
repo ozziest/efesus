@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/logo.html" import mark %}
 {% block title %}{{ site.title }}: REST APIs you can read, review and trust{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/assets/css/home.css">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ site.base }}/assets/css/home.css">{% endblock %}
 {% block body %}
 <main id="main" class="home">
   <div class="nebula" aria-hidden="true"></div>
@@ -196,7 +196,7 @@
           <p class="section-lead">{{ site.title }} is designed for teams where an LLM writes the first draft. One file teaches it the whole framework, and the compiler catches what it gets wrong.</p>
         </div>
         <div class="points">
-          <div class="point"><span class="arrow grad">→</span><h3>The whole API in one file</h3><p><code class="inline-code">efesus new</code> copies <a href="/LLM.md">LLM.md</a> into every project, next to the code it describes.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>The whole API in one file</h3><p><code class="inline-code">efesus new</code> copies <a href="{{ site.base }}/LLM.md">LLM.md</a> into every project, next to the code it describes.</p></div>
           <div class="point"><span class="arrow grad">→</span><h3>It lists what does not exist</h3><p>So an agent does not invent a method. If it does anyway, the code does not compile.</p></div>
           <div class="point"><span class="arrow grad">→</span><h3>One way to write every feature</h3><p>An agent never picks between near-duplicates, and a reviewer checks every change against one pattern.</p></div>
           <div class="point"><span class="arrow grad">→</span><h3>A machine-readable surface</h3><p><code class="inline-code">efesus routes --json</code> and an OpenAPI 3.1 document, both generated from the code.</p></div>
@@ -260,12 +260,12 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <a class="brand" href="/">{{ mark("logo-footer", 20) }}<span>{{ site.title | lower }}</span></a>
+      <a class="brand" href="{{ site.base }}/">{{ mark("logo-footer", 20) }}<span>{{ site.title | lower }}</span></a>
       <span class="license">MIT License</span>
       <span class="header-spacer"></span>
       <nav aria-label="Footer">
         <a href="{{ site.docs_url }}">Docs</a>
-        <a href="/LLM.md">LLM.md</a>
+        <a href="{{ site.base }}/LLM.md">LLM.md</a>
         {%- if site.github %}<a href="{{ site.github }}">GitHub</a>{% endif %}
       </nav>
     </div>

@@ -1,4 +1,5 @@
-// ⌘K search over /search-index.json. Results are built with DOM calls, never innerHTML.
+// ⌘K search over search-index.json; its URL is on the dialog (data-search-index).
+// Results are built with DOM calls, never innerHTML.
 "use strict";
 
 (function () {
@@ -15,7 +16,7 @@
 
   function load() {
     if (index) return Promise.resolve(index);
-    return fetch("/search-index.json")
+    return fetch(dialog.getAttribute("data-search-index"))
       .then(function (response) {
         return response.json();
       })

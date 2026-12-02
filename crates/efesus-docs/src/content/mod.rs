@@ -18,7 +18,8 @@ use crate::paths::Paths;
 
 /// Reads every section and page. A page with a problem is left out and the problem is pushed to
 /// `errors`, so the build can still check the other pages and report everything at once.
-pub fn load(paths: &Paths, errors: &mut BuildErrors) -> Content {
+/// `base_path` is the site's `base_path` setting; page URLs start with it.
+pub fn load(paths: &Paths, base_path: &str, errors: &mut BuildErrors) -> Content {
     let found = discover::discover(paths, errors);
     let mut content = Content::default();
 
@@ -34,9 +35,10 @@ pub fn load(paths: &Paths, errors: &mut BuildErrors) -> Content {
                     continue;
                 }
             };
-            let Some(page) = read_page(&shown, &file, &section.slug, section_index, text, errors) else {
+            let Some(mut page) = read_page(&shown, &file, &section.slug, section_index, text, errors) else {
                 continue;
             };
+            page.url = format!("{base_path}{}", page.path);
             section.pages.push(content.pages.len());
             content.pages.push(page);
         }
@@ -103,7 +105,8 @@ fn read_page(
         shown: shown.to_path_buf(),
         rel: file.rel.clone(),
         section: section_index,
-        url: format!("/docs/{section_slug}/{}/", file.slug),
+        path: format!("/docs/{section_slug}/{}/", file.slug),
+        url: String::new(),
         slug: file.slug.clone(),
         title: front.title,
         description: front.description,

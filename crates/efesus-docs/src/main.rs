@@ -27,18 +27,21 @@ fn main() -> ExitCode {
     };
 
     let paths = Paths::of_this_repository();
-    match build(&paths) {
-        Ok(report) => println!(
-            "docs: built {} pages ({} files) into {}",
-            report.pages,
-            report.files,
-            paths.display(&paths.dist).display()
-        ),
+    let base_path = match build(&paths) {
+        Ok(report) => {
+            println!(
+                "docs: built {} pages ({} files) into {}",
+                report.pages,
+                report.files,
+                paths.display(&paths.dist).display()
+            );
+            report.base_path
+        }
         Err(errors) => {
             eprint!("{errors}");
             return ExitCode::FAILURE;
         }
-    }
+    };
 
     let Some(port) = port else { return ExitCode::SUCCESS };
     let runtime = match tokio::runtime::Runtime::new() {
@@ -48,7 +51,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(efesus_docs::serve::serve(&paths.dist, port)) {
+    match runtime.block_on(efesus_docs::serve::serve(&paths.dist, &base_path, port)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: cannot serve the docs: {e}");
