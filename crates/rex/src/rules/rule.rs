@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::i18n::Message;
 use crate::record::Record;
+use crate::schema::Column;
 
 type Check = dyn Fn(&str, &Value, &Record) -> Result<(), Message> + Send + Sync;
 
@@ -15,6 +16,10 @@ pub struct Rule {
     key: &'static str,
     runs_on_missing: bool,
     check: Arc<Check>,
+    /// Why the rule cannot work (e.g. a regex that does not compile): `REX-E004` at build.
+    problem: Option<String>,
+    /// Other columns the rule reads (`same(PASSWORD)`): they must belong to the table.
+    columns: Vec<Column>,
 }
 
 impl Rule {
@@ -35,7 +40,25 @@ impl Rule {
         key: &'static str,
         check: impl Fn(&str, &Value, &Record) -> Result<(), Message> + Send + Sync + 'static,
     ) -> Self {
-        Self { name, key, runs_on_missing: false, check: Arc::new(check) }
+        Self { name, key, runs_on_missing: false, check: Arc::new(check), problem: None, columns: Vec::new() }
+    }
+
+    pub(crate) fn with_problem(mut self, problem: String) -> Self {
+        self.problem = Some(problem);
+        self
+    }
+
+    pub(crate) fn reads(mut self, column: Column) -> Self {
+        self.columns.push(column);
+        self
+    }
+
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.problem.as_deref()
+    }
+
+    pub(crate) fn columns(&self) -> &[Column] {
+        &self.columns
     }
 
     pub fn key(&self) -> &'static str {

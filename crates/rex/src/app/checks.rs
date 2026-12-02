@@ -82,6 +82,17 @@ fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
         tracing::warn!(target: "rex", at, "fillable is empty: this endpoint accepts no fields from the body");
     }
     let Some(rules) = form.rules() else { return };
+    for (column, rule, problem) in rules.problems() {
+        errors.push(BuildError::new(
+            "REX-E004",
+            at,
+            format!("validate: rule {rule} on {} cannot work: {problem}.", column.qualified()),
+            "fix the rule's argument.",
+        ));
+    }
+    for column in rules.read_columns() {
+        belongs(at, table, "validate", column, errors);
+    }
     for column in rules.columns() {
         if !table.contains(&column) {
             belongs(at, table, "validate", column, errors);

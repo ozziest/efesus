@@ -662,8 +662,18 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
   Rex converts them by column type before validation (`"36"` → `36` for an integer column;
   `true/1/on`, `false/0/off` for a boolean). A value that does not convert stays a string and
   fails the type check. A key sent twice, or invalid UTF-8, is a 400.
-- Rules: `required`, `string`, `integer`, `numeric`, `boolean`, `email`, `min(n)`, `max(n)`,
-  `between(a, b)`, `in_list([..])` and `custom("name", |value, record| Ok(()) / Err(msg))`.
+- Rules (`use rex::rules::{..}`):
+  - Types: `required`, `nullable` (a marker), `string`, `integer`, `numeric`, `boolean`.
+  - Formats: `email`, `date` (`YYYY-MM-DD` or RFC 3339), `url` (http/https), `uuid`, `alpha`,
+    `alpha_num`, `alpha_dash`, `regex(r"^..$")`. Rust regex syntax, linear time; a pattern that
+    does not compile is `REX-E004` at startup.
+  - Sizes: `min(n)`, `max(n)`, `between(a, b)`.
+  - Sets: `in_list([..])`, `not_in([..])`.
+  - Comparisons: `same(OTHER_COLUMN)`, `different(OTHER_COLUMN)`. On patch they see the stored row
+    plus the sent fields.
+  - Your own: `custom("name", |value, record| Ok(()) / Err(msg))`.
+  - There is no `confirmed`: a `password_confirmation` key is not a column, so it is never in the
+    form. Compare two real columns with `same(..)`, or check the body in a hook.
   - `min`, `max` and `between` count characters for strings and items for arrays, and compare the
     value for numbers.
   - Every rule except `required` skips a missing or null value.
@@ -826,7 +836,8 @@ paginate()
 |---|---|
 | REX-E001 | version name is not alphanumeric |
 | REX-E002 | version added twice |
-| REX-E003 | resource path is not one URL segment |
+| REX-E003 | resource path is not one URL segment, or a custom route path is invalid |
+| REX-E004 | a rule cannot work (e.g. `regex(..)` with a pattern that does not compile) |
 | REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, view.hide, fields, sort_by, filter, a check_references foreign key) is not in its table |
 | REX-E011 | validation rule on a column that is not fillable |
 | REX-E012 | LIKE operator on a non-string column |

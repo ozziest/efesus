@@ -11,9 +11,11 @@
 //! Except `required`, rules skip a missing or `null` value.
 
 mod builtin;
+mod more;
 mod rule;
 mod set;
 
 pub use builtin::{between, boolean, custom, email, in_list, integer, max, min, numeric, required, string};
+pub use more::{alpha, alpha_dash, alpha_num, date, different, not_in, nullable, regex, same, url, uuid};
 pub use rule::Rule;
 pub use set::Rules;

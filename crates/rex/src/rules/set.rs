@@ -43,6 +43,24 @@ impl Rules {
         self
     }
 
+    /// `(column, rule name, problem)` of rules that cannot work, and columns rules read.
+    pub(crate) fn problems(&self) -> Vec<(Column, String, String)> {
+        let mut out = Vec::new();
+        for (column, rules) in &self.fields {
+            for rule in rules {
+                if let Some(problem) = rule.problem() {
+                    out.push((*column, rule.name().to_string(), problem.to_string()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Other columns that rules read (`same(..)`, `different(..)`).
+    pub(crate) fn read_columns(&self) -> Vec<Column> {
+        self.fields.iter().flat_map(|(_, rules)| rules.iter().flat_map(|r| r.columns().to_vec())).collect()
+    }
+
     /// The columns that have rules, for build-time checks.
     pub fn columns(&self) -> impl Iterator<Item = Column> + '_ {
         self.fields.iter().map(|(c, _)| *c)
