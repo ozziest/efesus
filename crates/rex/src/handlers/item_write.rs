@@ -8,7 +8,7 @@ use super::shared::{
     Deleted, Outcome, Step, base_detail, check_parents, fillable_detail, find, item_query, parents_steps, parse_id,
     pk_value, present, slot_steps, step, view_steps,
 };
-use crate::context::{AfterUpdate, BeforeUpdate, EndpointInfo, FoundItem, ItemQuery, RequestCtx};
+use crate::context::{AfterUpdate, BeforeUpdate, EndpointInfo, FoundItem, ItemQuery, ResourceCtx};
 use crate::endpoints::EndpointCommon;
 use crate::error::{ApiError, Halt};
 use crate::form::{self, Form};
@@ -39,7 +39,7 @@ pub(crate) struct ItemWrite<'a, S> {
     pub rules_on: RulesOn,
 }
 
-pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemWrite<'_, S>) -> Result<Outcome, Halt> {
+pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: ItemWrite<'_, S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;

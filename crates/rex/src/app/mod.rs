@@ -1,6 +1,7 @@
 //! App assembly: `App` → `Version` → `Resource` → endpoints, then `build()` checks everything
 //! at once and produces a `BuiltApp` that can serve, print its routes or be tested.
 
+mod assemble;
 mod axum_glue;
 mod builder;
 mod built;

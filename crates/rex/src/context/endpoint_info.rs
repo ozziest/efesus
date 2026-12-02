@@ -11,6 +11,8 @@ pub enum EndpointKind {
     Patch,
     Delete,
     ForceDelete,
+    /// A custom route (`rex::route`).
+    Custom,
 }
 
 impl EndpointKind {
@@ -24,6 +26,7 @@ impl EndpointKind {
             EndpointKind::Patch => "patch",
             EndpointKind::Delete => "delete",
             EndpointKind::ForceDelete => "force_delete",
+            EndpointKind::Custom => "custom",
         }
     }
 }

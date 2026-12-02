@@ -19,7 +19,9 @@ use crate::query::{Conditions, Page, SelectQuery};
 use crate::record::Record;
 
 impl<S> RequestCtx<S> {
-    pub fn test(state: S, endpoint: EndpointInfo) -> Self {
+    /// `endpoint`: `Some(EndpointInfo::test(..))` for a resource route, `None` for a custom route
+    /// outside a resource.
+    pub fn test(state: S, endpoint: Option<EndpointInfo>) -> Self {
         Self { req: Request::test(), db: Db::lazy_for_tests(), state: Arc::new(state), endpoint }
     }
 }

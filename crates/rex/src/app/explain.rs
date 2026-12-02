@@ -3,8 +3,10 @@
 use serde_json::{Value, json};
 
 use super::route::{Route, handler_name};
+use crate::context::EndpointInfo;
 use crate::endpoints::EndpointDef;
 use crate::handlers::{self, Step};
+use crate::trace;
 
 /// One route as `rex routes` shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,27 +31,13 @@ pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInf
     if transaction {
         steps.push(Step::new("transaction.open", ""));
     }
-    let (handler_steps, commit_events) = match &route.endpoint {
-        EndpointDef::Insert(cfg) => {
-            (handlers::describe_insert(cfg, &route.info), cfg.common.commit_events.step_names())
+    let (handler_steps, commit_events) = match (&route.endpoint, &route.info) {
+        (EndpointDef::Custom(custom), _) => {
+            (vec![Step::new(trace::hook_label("handler", custom.handler.name()), "")], Vec::new())
         }
-        EndpointDef::Paginate(cfg) => {
-            (handlers::describe_paginate(cfg, &route.info), cfg.common.commit_events.step_names())
-        }
-        EndpointDef::ListAll(cfg) => {
-            (handlers::describe_list_all(cfg, &route.info), cfg.common.commit_events.step_names())
-        }
-        EndpointDef::Show(cfg) => (handlers::describe_show(cfg, &route.info), cfg.common.commit_events.step_names()),
-        EndpointDef::Update(cfg) => {
-            (handlers::describe_update(cfg, &route.info), cfg.common.commit_events.step_names())
-        }
-        EndpointDef::Patch(cfg) => (handlers::describe_patch(cfg, &route.info), cfg.common.commit_events.step_names()),
-        EndpointDef::Delete(cfg) => {
-            (handlers::describe_delete(cfg, &route.info), cfg.common.commit_events.step_names())
-        }
-        EndpointDef::ForceDelete(cfg) => {
-            (handlers::describe_force_delete(cfg, &route.info), cfg.common.commit_events.step_names())
-        }
+        (endpoint, Some(info)) => describe(endpoint, info),
+        // Only custom routes are built without an EndpointInfo.
+        (_, None) => (Vec::new(), Vec::new()),
     };
     steps.extend(handler_steps);
     if transaction {
@@ -57,18 +45,45 @@ pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInf
     }
     steps.extend(commit_events.into_iter().map(|label| Step::new(label, "")));
 
-    let pk = route.info.table.primary_key;
+    let (table, primary_key) = match &route.info {
+        Some(info) => {
+            let pk = info.table.primary_key;
+            (info.table.name, format!("{}, {}", pk.name, pk.ty.label()))
+        }
+        None => ("-", "-".to_string()),
+    };
+    let handler = match &route.endpoint {
+        EndpointDef::Custom(custom) => custom.handler.name(),
+        other => handler_name(other.kind()),
+    };
     RouteInfo {
         method: route.method.to_string(),
         path: route.path.clone(),
-        version: route.info.version,
-        resource: route.info.resource,
-        kind: route.info.kind.as_str(),
-        handler: handler_name(route.info.kind),
-        table: route.info.table.name,
-        primary_key: format!("{}, {}", pk.name, pk.ty.label()),
+        version: route.version,
+        resource: if route.resource.is_empty() { "-" } else { route.resource },
+        kind: route.endpoint.kind().as_str(),
+        handler,
+        table,
+        primary_key,
         transaction,
         steps,
+    }
+}
+
+/// The built-in handler's steps and the commit event labels.
+fn describe<S: Send + Sync + 'static>(endpoint: &EndpointDef<S>, info: &EndpointInfo) -> (Vec<Step>, Vec<String>) {
+    match endpoint {
+        EndpointDef::Insert(cfg) => (handlers::describe_insert(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::Paginate(cfg) => (handlers::describe_paginate(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::ListAll(cfg) => (handlers::describe_list_all(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::Show(cfg) => (handlers::describe_show(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::Update(cfg) => (handlers::describe_update(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::Patch(cfg) => (handlers::describe_patch(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::Delete(cfg) => (handlers::describe_delete(cfg, info), cfg.common.commit_events.step_names()),
+        EndpointDef::ForceDelete(cfg) => {
+            (handlers::describe_force_delete(cfg, info), cfg.common.commit_events.step_names())
+        }
+        EndpointDef::Custom(_) => (Vec::new(), Vec::new()),
     }
 }
 
@@ -89,7 +104,11 @@ impl RouteInfo {
     /// The full `--explain` text.
     pub fn explain(&self) -> String {
         let mut out = format!("{}\n", self.summary());
-        out.push_str(&format!("  table        {} (pk: {})\n", self.table, self.primary_key));
+        if self.table == "-" {
+            out.push_str("  table        -\n");
+        } else {
+            out.push_str(&format!("  table        {} (pk: {})\n", self.table, self.primary_key));
+        }
         out.push_str(&format!("  transaction  {}\n", if self.transaction { "yes" } else { "no" }));
         out.push_str("  steps\n");
         for (i, step) in self.steps.iter().enumerate() {

@@ -127,3 +127,12 @@ async fn the_user_list_hides_emails() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn health_is_a_custom_route() {
+    each_backend(|env| async move {
+        let r = env.client.get("/health").await;
+        assert_eq!((r.status, &r.body), (200, &json!({ "status": "ok" })), "[{}]", env.backend);
+    })
+    .await;
+}

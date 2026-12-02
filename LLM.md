@@ -47,6 +47,7 @@ my-api/
     ├── middlewares.rs          # auth and other request gates
     ├── relations.rs            # Relation consts (has_one / has_many)
     ├── views.rs                # output shapes: hidden columns, map functions
+    ├── health.rs               # a custom route handler (GET /health)
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
         ├── users.rs            # pub fn resource() -> Resource
@@ -381,6 +382,41 @@ Version::new("v1").map_records(sign).map_records_for([EndpointKind::Paginate], m
 - Views are values: `public_user().map(more)` and `a.extend(b)` build new ones.
 - `.view` exists on insert, paginate, list_all, show, update and patch. Delete returns no body.
 
+### 6.6 Custom routes (`rex::route`)
+
+```rust
+use rex::prelude::*;            // brings the `route` module: route::get/post/put/patch/delete
+
+App::new(config, db, state)
+    .route(route::get("/health").handler(health::check))                       // /health (as written)
+Version::new("v1")
+    .route(route::post("/login").middleware(rate_limit).handler(auth::login))   // /api/v1/login
+Resource::new("users", &users::TABLE)
+    .add(route::get("/stats").handler(stats))                                  // /api/v1/users/stats
+    .add(route::post("/{id}/activate").transaction().handler(activate))
+
+pub async fn stats(ctx: RequestCtx) -> Result<Response, Halt> {
+    let total = ctx.db.count(&SelectQuery::new(&users::TABLE)).await?;
+    Ok(Response::ok(json!({ "total": total })))
+}
+```
+
+- The handler is `async fn(ctx: RequestCtx) -> Result<Response, Halt>`. It has the same context as
+  middlewares.
+- The wrapper works as for built-in endpoints:
+  - Middlewares run first, the resource's before the route's.
+  - `.transaction()` commits below 400 and rolls back otherwise.
+  - A panic becomes a 500.
+  - `--explain` shows `▸ handler <path::to::fn>`.
+- Nothing of a built-in endpoint runs in a custom handler: no parent check, soft delete filter,
+  validation or view. Call what you need yourself (`ctx.db`, `rex::form`).
+- `ctx.endpoint` is `Some(EndpointInfo)` on a resource's custom route and `None` on
+  `Version::route` and `App::route`.
+- A path must start with `/`; `{param}` segments work (`ctx.req.param("id")`). A fixed segment
+  wins over `{id}`, so `/stats` and `/{id}` coexist. A real conflict is `REX-E030`.
+- The functions live in the `route` module because `delete()` and `patch()` are already endpoint
+  constructors.
+
 ---
 
 ## 7. Hooks and events
@@ -450,7 +486,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
 | patch | before_patch / after_patch | `BeforeUpdate` / `AfterUpdate` | `item`, `form` (only the sent fields) |
 | delete, force_delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
-| any | middleware (hook only, section 7.7) | `RequestCtx` | – |
+| any | middleware (hook only, section 7.7) and custom route handler | `RequestCtx` | `endpoint: Option<EndpointInfo>` (`None` outside a resource) |
 | any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `AllResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
 
 These are the common fields:
@@ -459,8 +495,9 @@ These are the common fields:
   `method()`, `path()`, `extension::<T>()` and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
-- `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`, `Show`,
-  `Update`, `Patch`, `Delete`, `ForceDelete`), `table`, `id_param` and `soft_delete: Option<Column>`.
+- `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`,
+  `Show`, `Update`, `Patch`, `Delete`, `ForceDelete`, `Custom`), `table`, `id_param` and
+  `soft_delete: Option<Column>`. In middlewares and custom handlers it is an `Option`.
 
 ### 7.3 What a hook returns
 
@@ -496,7 +533,15 @@ let rows: Vec<Record> = ctx.db.all(&query).await?;
 let first: Option<Record> = ctx.db.first(&query).await?;
 let exists: bool = ctx.db.exists(&query).await?;
 let count: u64 = ctx.db.count(&query).await?;
+
+// writes (hooks, events, custom routes): schema columns only, values converted by column type
+let stored: Record = ctx.db.insert(&audit::TABLE, &Record::new().with(audit::ACTION, "signup")).await?;
+let updated: Option<Record> = ctx.db.update(&users::TABLE, 7, &Record::new().with(users::NAME, "Ada")).await?;
+let deleted: u64 = ctx.db.delete(&users::TABLE, 7).await?;
 ```
+
+A value that does not fit its column in these calls is a 500, because it comes from code. Check
+client data with the endpoint's validation, or with `rex::form::validate`, before writing it.
 
 Inside a `.transaction()` endpoint, `ctx.db` is the request transaction, so hooks see uncommitted
 writes. Never move `ctx.db` into `tokio::spawn`. Once the request ends, that handle fails loudly.
@@ -523,7 +568,7 @@ Every context type has a `test(..)` constructor; the arguments are its slot fiel
 
 | Constructor | Arguments after `(state, endpoint, ..)` |
 |---|---|
-| `RequestCtx::test` | – |
+| `RequestCtx::test` | `(state, Option<EndpointInfo>)`; it takes no `endpoint` argument |
 | `BeforeInsert::test` / `AfterInsert::test` | `form` / `form, item` |
 | `ListQuery::test` | `query` (`page` is `None`; set it for a paginate hook) |
 | `PageResult::test` / `AllResult::test` | `result: Page` / `result: Vec<Record>` |
@@ -795,8 +840,7 @@ client.send_form(Method::POST, "/api/v1/users", "name=Ada&age=36").await;   // u
 
 These are planned but not built:
 
-- **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
-  and routes.
+- **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,

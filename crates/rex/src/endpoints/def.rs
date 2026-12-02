@@ -1,6 +1,7 @@
 use super::{Delete, ForceDelete, Insert, ListAll, Paginate, Patch, Show, Update};
 use crate::context::{EndpointKind, RequestCtx};
 use crate::hooks::Slot;
+use crate::route::CustomRoute;
 
 /// Any endpoint, as stored in a `Resource`.
 pub enum EndpointDef<S> {
@@ -12,6 +13,8 @@ pub enum EndpointDef<S> {
     Patch(Patch<S>),
     Delete(Delete<S>),
     ForceDelete(ForceDelete<S>),
+    /// `.add(route::get("/stats").handler(f))`
+    Custom(CustomRoute<S>),
 }
 
 impl<S> EndpointDef<S> {
@@ -25,6 +28,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Patch(_) => EndpointKind::Patch,
             EndpointDef::Delete(_) => EndpointKind::Delete,
             EndpointDef::ForceDelete(_) => EndpointKind::ForceDelete,
+            EndpointDef::Custom(_) => EndpointKind::Custom,
         }
     }
 
@@ -38,6 +42,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Patch(e) => e.common.transaction,
             EndpointDef::Delete(e) => e.common.transaction,
             EndpointDef::ForceDelete(e) => e.common.transaction,
+            EndpointDef::Custom(r) => r.transaction,
         }
     }
 
@@ -52,6 +57,8 @@ impl<S> EndpointDef<S> {
             EndpointDef::Patch(e) => &mut e.common.parents,
             EndpointDef::Delete(e) => &mut e.common.parents,
             EndpointDef::ForceDelete(e) => &mut e.common.parents,
+            // A custom handler runs no built-in step, the parent check included.
+            EndpointDef::Custom(_) => return,
         };
         *target = parents.to_vec();
     }
@@ -90,7 +97,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Show(e) => e.common.view.as_ref(),
             EndpointDef::Update(e) => e.common.view.as_ref(),
             EndpointDef::Patch(e) => e.common.view.as_ref(),
-            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) => None,
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) | EndpointDef::Custom(_) => None,
         }
     }
 
@@ -103,7 +110,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Show(e) => e.common.presenter = presenter,
             EndpointDef::Update(e) => e.common.presenter = presenter,
             EndpointDef::Patch(e) => e.common.presenter = presenter,
-            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) => {}
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) | EndpointDef::Custom(_) => {}
         }
     }
 
@@ -118,6 +125,7 @@ impl<S> EndpointDef<S> {
             EndpointDef::Patch(e) => &e.common.middleware,
             EndpointDef::Delete(e) => &e.common.middleware,
             EndpointDef::ForceDelete(e) => &e.common.middleware,
+            EndpointDef::Custom(r) => &r.middleware,
         }
     }
 }
@@ -167,5 +175,11 @@ impl<S> From<Delete<S>> for EndpointDef<S> {
 impl<S> From<ForceDelete<S>> for EndpointDef<S> {
     fn from(e: ForceDelete<S>) -> Self {
         EndpointDef::ForceDelete(e)
+    }
+}
+
+impl<S> From<CustomRoute<S>> for EndpointDef<S> {
+    fn from(route: CustomRoute<S>) -> Self {
+        EndpointDef::Custom(route)
     }
 }

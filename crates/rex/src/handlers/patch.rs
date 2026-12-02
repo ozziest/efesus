@@ -1,6 +1,6 @@
 use super::item_write::{self, ItemWrite, RulesOn};
 use super::shared::{Outcome, Step};
-use crate::context::{EndpointInfo, RequestCtx};
+use crate::context::{EndpointInfo, ResourceCtx};
 use crate::endpoints::Patch;
 use crate::error::Halt;
 
@@ -21,7 +21,7 @@ use crate::error::Halt;
 /// 13. respond 200 with the item
 ///
 /// The code is shared with `update` (`handlers/item_write.rs`); only step 6 differs.
-pub async fn patch<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Patch<S>) -> Result<Outcome, Halt> {
+pub async fn patch<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Patch<S>) -> Result<Outcome, Halt> {
     item_write::run(ctx, parts(cfg)).await
 }
 

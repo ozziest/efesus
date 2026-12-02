@@ -3,6 +3,7 @@ use crate::context::EndpointKind;
 use crate::error::Halt;
 use crate::http::Request;
 use crate::record::Record;
+use crate::route::CustomRoute;
 use crate::view::RecordMap;
 
 /// An API version: `/{prefix}/{name}/..`. The name must be alphanumeric (`v1`, `beta`).
@@ -11,15 +12,23 @@ pub struct Version<S> {
     pub(crate) resources: Vec<Resource<S>>,
     /// `None` = every endpoint kind.
     pub(crate) maps: Vec<(Option<Vec<EndpointKind>>, RecordMap)>,
+    pub(crate) routes: Vec<CustomRoute<S>>,
 }
 
 impl<S: Send + Sync + 'static> Version<S> {
     pub fn new(name: &'static str) -> Self {
-        Self { name, resources: Vec::new(), maps: Vec::new() }
+        Self { name, resources: Vec::new(), maps: Vec::new(), routes: Vec::new() }
     }
 
     pub fn resource(mut self, resource: Resource<S>) -> Self {
         self.resources.push(resource);
+        self
+    }
+
+    /// A custom route under this version: `.route(route::post("/login").handler(auth::login))`
+    /// serves `/{prefix}/{version}/login`.
+    pub fn route(mut self, route: CustomRoute<S>) -> Self {
+        self.routes.push(route);
         self
     }
 

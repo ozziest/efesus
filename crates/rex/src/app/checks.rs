@@ -67,7 +67,8 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
         | EndpointDef::ListAll(_)
         | EndpointDef::Show(_)
         | EndpointDef::Delete(_)
-        | EndpointDef::ForceDelete(_) => {}
+        | EndpointDef::ForceDelete(_)
+        | EndpointDef::Custom(_) => {}
     }
     errors
 }
@@ -456,4 +457,22 @@ pub(crate) fn includes(at: &str, parent: &Table, includes: &[Include]) -> Vec<Bu
         errors.extend(self::includes(at, table, &include.children));
     }
     errors
+}
+
+/// REX-E003: a custom route path starts with `/` and has only path characters (`{param}` allowed).
+pub(crate) fn custom_path(at: &str, path: &str) -> Option<BuildError> {
+    let ok = path.starts_with('/')
+        && !path.contains("//")
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-' | '.' | '{' | '}'));
+    if ok {
+        return None;
+    }
+    Some(BuildError::new(
+        "REX-E003",
+        at,
+        format!(
+            "custom route path `{path}` must start with `/` and use letters, digits, `_`, `-`, `.`, `/` and `{{param}}`."
+        ),
+        "e.g. route::get(\"/stats\") or route::post(\"/{id}/activate\").",
+    ))
 }

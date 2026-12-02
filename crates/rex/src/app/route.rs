@@ -10,7 +10,11 @@ pub(crate) struct Route<S> {
     pub method: Method,
     /// axum/matchit syntax: `/api/v1/users/{id}`.
     pub path: String,
-    pub info: EndpointInfo,
+    pub version: &'static str,
+    /// The resource path segment, or `""` for a route outside a resource.
+    pub resource: &'static str,
+    /// `None` for custom routes outside a resource.
+    pub info: Option<EndpointInfo>,
     /// Resource middlewares, then the endpoint's own.
     pub middleware: Slot<RequestCtx<S>>,
     pub endpoint: EndpointDef<S>,
@@ -35,6 +39,8 @@ pub(crate) fn shape_of(kind: EndpointKind) -> RouteShape {
         EndpointKind::Patch => (Method::PATCH, true, None),
         EndpointKind::Delete => (Method::DELETE, true, None),
         EndpointKind::ForceDelete => (Method::DELETE, true, Some("force")),
+        // Custom routes carry their own method and path; `App::build()` reads them directly.
+        EndpointKind::Custom => (Method::GET, false, None),
     };
     RouteShape { method, item, suffix }
 }
@@ -83,6 +89,7 @@ pub(crate) fn handler_name(kind: EndpointKind) -> &'static str {
         EndpointKind::Patch => "rex::handlers::patch",
         EndpointKind::Delete => "rex::handlers::delete",
         EndpointKind::ForceDelete => "rex::handlers::force_delete",
+        EndpointKind::Custom => "custom",
     }
 }
 

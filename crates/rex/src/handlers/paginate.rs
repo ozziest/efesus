@@ -4,7 +4,7 @@ use super::shared::{
     Deleted, Outcome, Step, base_detail, base_query, check_parents, include_steps, load_includes, parents_steps,
     present_all, slot_steps, step, view_steps,
 };
-use crate::context::{EndpointInfo, ListQuery, RequestCtx};
+use crate::context::{EndpointInfo, ListQuery, ResourceCtx};
 use crate::endpoints::Paginate;
 use crate::error::Halt;
 use crate::http::Response;
@@ -21,7 +21,7 @@ use crate::query::{self, Page, PageRequest};
 /// 5. ▸ after_query     ctx: PageResult
 /// 6. `view`            [.view | Resource::view | Version::map_records | fields]
 /// 7. respond 200 `{ data, pagination }`
-pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Paginate<S>) -> Result<Outcome, Halt> {
+pub async fn paginate<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Paginate<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
 

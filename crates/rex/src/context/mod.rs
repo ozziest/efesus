@@ -37,6 +37,6 @@ pub use endpoint_info::{EndpointInfo, EndpointKind};
 pub use insert::{AfterInsert, BeforeInsert};
 pub use item::{FoundItem, ItemQuery};
 pub use list::{AllResult, ListQuery, PageResult};
-pub use request::RequestCtx;
+pub use request::{RequestCtx, ResourceCtx};
 pub use show::{ShowQuery, ShowResult};
 pub use update::{AfterUpdate, BeforeUpdate};

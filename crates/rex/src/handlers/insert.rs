@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use super::shared::{
     Outcome, Step, check_parents, fillable_detail, parents_steps, present, slot_steps, step, view_steps,
 };
-use crate::context::{BeforeInsert, EndpointInfo, RequestCtx};
+use crate::context::{BeforeInsert, EndpointInfo, ResourceCtx};
 use crate::endpoints::Insert;
 use crate::error::Halt;
 use crate::form;
@@ -23,7 +23,7 @@ use crate::query::write;
 /// 7. ▸ after_insert    ctx: AfterInsert
 ///    `view`            [.view | Resource::view | Version::map_records]
 /// 8. respond 201 with the item; after_commit events are handed to the wrapper
-pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S>) -> Result<Outcome, Halt> {
+pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<S>) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;

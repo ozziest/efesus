@@ -4,7 +4,7 @@ use super::shared::{
     Deleted, Outcome, Step, base_detail, check_parents, find, include_steps, item_query, load_includes, parents_steps,
     parse_id, present, slot_steps, step, view_steps,
 };
-use crate::context::{EndpointInfo, RequestCtx, ShowQuery};
+use crate::context::{EndpointInfo, ResourceCtx, ShowQuery};
 use crate::endpoints::Show;
 use crate::error::Halt;
 use crate::http::Response;
@@ -21,7 +21,7 @@ use crate::query;
 /// 5. ▸ after_query   ctx: ShowResult
 /// 6. `view`          [.view | Resource::view | Version::map_records | fields]
 /// 7. respond 200 with the item
-pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -> Result<Outcome, Halt> {
+pub async fn show<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Show<S>) -> Result<Outcome, Halt> {
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
 
     step("query.parse");

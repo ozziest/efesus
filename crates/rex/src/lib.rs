@@ -29,6 +29,7 @@ pub mod parents;
 pub mod prelude;
 pub mod query;
 pub mod record;
+pub mod route;
 pub mod rules;
 pub mod schema;
 pub mod testing;
@@ -39,7 +40,7 @@ pub mod view;
 pub use app::{App, AppConfig, BuiltApp, Resource, Version};
 pub use context::{
     AfterDelete, AfterInsert, AfterUpdate, AllResult, BeforeDelete, BeforeInsert, BeforeUpdate, EndpointInfo,
-    EndpointKind, FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ShowQuery, ShowResult,
+    EndpointKind, FoundItem, ItemQuery, ListQuery, PageResult, RequestCtx, ResourceCtx, ShowQuery, ShowResult,
 };
 pub use db::{Database, Db};
 pub use endpoints::{Delete, Endpoint, ForceDelete, Insert, ListAll, Paginate, Patch, Show, Update};

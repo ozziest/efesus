@@ -1,6 +1,6 @@
 use super::item_delete::{self, ItemDelete};
 use super::shared::{Outcome, Step};
-use crate::context::{EndpointInfo, RequestCtx};
+use crate::context::{EndpointInfo, ResourceCtx};
 use crate::endpoints::ForceDelete;
 use crate::error::Halt;
 
@@ -16,7 +16,10 @@ use crate::error::Halt;
 /// 8. respond 204
 ///
 /// The code is shared with `delete` (`handlers/item_delete.rs`).
-pub async fn force_delete<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &ForceDelete<S>) -> Result<Outcome, Halt> {
+pub async fn force_delete<S: Send + Sync + 'static>(
+    ctx: ResourceCtx<S>,
+    cfg: &ForceDelete<S>,
+) -> Result<Outcome, Halt> {
     item_delete::run(ctx, parts(cfg)).await
 }
 

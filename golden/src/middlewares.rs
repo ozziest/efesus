@@ -42,7 +42,7 @@ mod tests {
 
     fn ctx(authorization: Option<&str>) -> RequestCtx {
         let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: "secret".into() };
-        let mut ctx = RequestCtx::test(state, EndpointInfo::test(&users::TABLE, EndpointKind::Delete));
+        let mut ctx = RequestCtx::test(state, Some(EndpointInfo::test(&users::TABLE, EndpointKind::Delete)));
         if let Some(value) = authorization {
             ctx.req = Request::test().with_header("authorization", value);
         }

@@ -5,7 +5,7 @@ use super::shared::{
     Deleted, Outcome, Step, base_detail, check_parents, find, item_query, parents_steps, parse_id, pk_value,
     slot_steps, step,
 };
-use crate::context::{AfterDelete, BeforeDelete, EndpointInfo, FoundItem, ItemQuery, RequestCtx};
+use crate::context::{AfterDelete, BeforeDelete, EndpointInfo, FoundItem, ItemQuery, ResourceCtx};
 use crate::endpoints::EndpointCommon;
 use crate::error::{ApiError, Halt};
 use crate::hooks::Slot;
@@ -30,7 +30,10 @@ impl<S> ItemDelete<'_, S> {
     }
 }
 
-pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemDelete<'_, S>) -> Result<Outcome, Halt> {
+pub(crate) async fn run<S: Send + Sync + 'static>(
+    ctx: ResourceCtx<S>,
+    cfg: ItemDelete<'_, S>,
+) -> Result<Outcome, Halt> {
     let table = ctx.endpoint.table;
 
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;

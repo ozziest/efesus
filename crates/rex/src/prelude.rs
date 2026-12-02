@@ -14,6 +14,7 @@ pub use crate::include::Include;
 pub use crate::parents::Parent;
 pub use crate::query::{Filters, Op, Ops, Order, PerPage, SelectQuery, asc, desc};
 pub use crate::record::Record;
+pub use crate::route;
 pub use crate::rules::Rules;
 pub use crate::schema::{Column, Table};
 pub use crate::view::View;

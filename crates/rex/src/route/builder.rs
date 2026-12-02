@@ -1,0 +1,60 @@
+use std::sync::Arc;
+
+use axum::http::Method;
+
+use super::RouteHandler;
+use crate::context::RequestCtx;
+use crate::hooks::{Hook, Slot};
+
+/// A custom route being configured. Finish it with `.handler(f)`.
+pub struct RouteBuilder<S> {
+    method: Method,
+    path: &'static str,
+    transaction: bool,
+    middleware: Slot<RequestCtx<S>>,
+}
+
+/// A finished custom route: method, path, wrapper settings and the handler.
+pub struct CustomRoute<S> {
+    pub(crate) method: Method,
+    pub(crate) path: &'static str,
+    pub(crate) transaction: bool,
+    pub(crate) middleware: Slot<RequestCtx<S>>,
+    pub(crate) handler: Arc<dyn RouteHandler<S>>,
+}
+
+impl<S: Send + Sync + 'static> RouteBuilder<S> {
+    pub(crate) fn new(method: Method, path: &'static str) -> Self {
+        Self { method, path, transaction: false, middleware: Slot::new("middleware") }
+    }
+
+    /// Same middleware shape as on endpoints; runs after the resource's (if any). Appends.
+    pub fn middleware(mut self, middleware: impl Hook<RequestCtx<S>>) -> Self {
+        self.middleware.push_hook(middleware);
+        self
+    }
+
+    /// Runs the handler in one transaction (`ctx.db`): committed when the response status is
+    /// < 400, rolled back otherwise.
+    pub fn transaction(mut self) -> Self {
+        self.transaction = true;
+        self
+    }
+
+    /// `async fn(ctx: RequestCtx) -> Result<Response, Halt>`.
+    pub fn handler(self, handler: impl RouteHandler<S>) -> CustomRoute<S> {
+        CustomRoute {
+            method: self.method,
+            path: self.path,
+            transaction: self.transaction,
+            middleware: self.middleware,
+            handler: Arc::new(handler),
+        }
+    }
+}
+
+impl<S: 'static> CustomRoute<S> {
+    pub fn handler_name(&self) -> &'static str {
+        self.handler.name()
+    }
+}

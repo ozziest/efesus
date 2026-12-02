@@ -3,7 +3,7 @@
 //! 1. build the `RequestCtx`
 //! 2. run the middlewares: the resource's, then the endpoint's (no transaction yet)
 //! 3. open the transaction if the endpoint has `.transaction()`
-//! 4. call the handler
+//! 4. call the handler (a built-in one gets a `ResourceCtx`; a custom one the `RequestCtx`)
 //! 5. turn a `Halt` into a response
 //! 6. catch a panic from user code → 500 (the server keeps running)
 //! 7. commit if status < 400, otherwise roll back
@@ -70,6 +70,12 @@ async fn execute<S: Send + Sync + 'static>(
         trace::step("transaction.open");
     }
 
+    if let EndpointDef::Custom(custom) = &route.endpoint {
+        trace::step(trace::hook_label("handler", custom.handler.name()));
+        let response = custom.handler.call(ctx).await?;
+        return Ok(Outcome { response, after_commit: None });
+    }
+    let ctx = ctx.into_resource()?;
     match &route.endpoint {
         EndpointDef::Insert(cfg) => handlers::insert(ctx, cfg).await,
         EndpointDef::Paginate(cfg) => handlers::paginate(ctx, cfg).await,
@@ -79,6 +85,7 @@ async fn execute<S: Send + Sync + 'static>(
         EndpointDef::Patch(cfg) => handlers::patch(ctx, cfg).await,
         EndpointDef::Delete(cfg) => handlers::delete(ctx, cfg).await,
         EndpointDef::ForceDelete(cfg) => handlers::force_delete(ctx, cfg).await,
+        EndpointDef::Custom(_) => Err(Halt::internal("custom route reached the built-in dispatch")),
     }
 }
 
