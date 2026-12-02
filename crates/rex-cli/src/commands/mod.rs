@@ -1,11 +1,13 @@
 //! The `rex` subcommands.
 
 mod check;
+mod new;
 mod pull;
 mod relations;
 mod routes;
 
 pub use check::check;
+pub use new::new;
 pub use pull::pull;
 pub use relations::relations_suggest;
 pub use routes::routes;

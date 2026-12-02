@@ -71,6 +71,9 @@ cargo test                                 # each integration test runs on SQLit
 
 `rex` (crate `rex-cli`):
 
+- `rex new <name> [--rex-path <path>]` writes a project skeleton that compiles, in the layout
+  above, with a copy of this guide. Rex is not on crates.io yet, so the skeleton depends on a local
+  checkout. It refuses to write into a non-empty directory.
 - `rex schema pull` writes `src/schema`.
 - `rex schema check` exits 1 on drift (for CI).
 - `rex relations suggest` prints `Relation` drafts from the database's foreign keys. It writes
@@ -955,7 +958,7 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Other:** a docs UI (Swagger/Scalar/Redoc), cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
-  `rex new`.
+  and a published crate (use `rex new --rex-path`).
 
 Rex has no built-in auth. Write a middleware (section 7.7).
 
