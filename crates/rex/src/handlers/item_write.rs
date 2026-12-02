@@ -3,7 +3,7 @@
 
 use axum::http::StatusCode;
 
-use super::insert::validate_detail;
+use super::insert::{references_detail, validate_detail};
 use super::shared::{
     Deleted, Outcome, Step, base_detail, columns_list, find, item_query, parse_id, pk_value, slot_steps, step,
 };
@@ -14,7 +14,7 @@ use crate::form::{self, Form};
 use crate::hooks::Slot;
 use crate::http::Response;
 use crate::query::write;
-use crate::schema::Column;
+use crate::schema::{Column, Relation};
 
 /// What the rules see.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,6 +29,7 @@ pub(crate) enum RulesOn {
 pub(crate) struct ItemWrite<'a, S> {
     pub common: &'a EndpointCommon<S, AfterUpdate<S>>,
     pub form: &'a Form,
+    pub references: &'a [Relation],
     pub touch: Option<Column>,
     pub before_query: &'a Slot<ItemQuery<S>>,
     pub after_query: &'a Slot<FoundItem<S>>,
@@ -58,6 +59,11 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemW
     match cfg.rules_on {
         RulesOn::Form => form::validate(table, cfg.form.rules(), &form)?,
         RulesOn::ItemAndForm => form::validate_on(table, cfg.form.rules(), &ctx.item.merged(&form), &form)?,
+    }
+
+    if !cfg.references.is_empty() {
+        step("form.references");
+        form::check_references(&ctx.db, cfg.references, &form).await?;
     }
 
     if let Some(column) = cfg.touch {
@@ -98,6 +104,9 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
             RulesOn::ItemAndForm => format!("{validate} · rules see item + form"),
         },
     ));
+    if !cfg.references.is_empty() {
+        steps.push(Step::new("form.references", references_detail(cfg.references)));
+    }
     if let Some(column) = cfg.touch {
         steps.push(Step::new("form.touch", column.name));
     }

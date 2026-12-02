@@ -12,11 +12,12 @@ use crate::error::Halt;
 /// 4. ▸ after_query     ctx: FoundItem
 /// 5. `form.fillable`   body → form, only fillable keys
 /// 6. `form.validate`   rules on {item + form}, column types on the form → 400 `{ errors }`
-/// 7. `form.touch`      [.touch]
-/// 8. ▸ before_patch    ctx: BeforeUpdate (`form` = only the sent fields)
-/// 9. `action.update`   UPDATE .. WHERE pk RETURNING all columns → item (no SQL if the form is empty)
-/// 10. ▸ after_patch    ctx: AfterUpdate
-/// 11. respond 200 with the item
+/// 7. `form.references` [.check_references] → 400 `{ errors }`
+/// 8. `form.touch`      [.touch]
+/// 9. ▸ before_patch    ctx: BeforeUpdate (`form` = only the sent fields)
+/// 10. `action.update`   UPDATE .. WHERE pk RETURNING all columns → item (no SQL if the form is empty)
+/// 11. ▸ after_patch    ctx: AfterUpdate
+/// 12. respond 200 with the item
 ///
 /// The code is shared with `update` (`handlers/item_write.rs`); only step 6 differs.
 pub async fn patch<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Patch<S>) -> Result<Outcome, Halt> {
@@ -32,6 +33,7 @@ fn parts<S>(cfg: &Patch<S>) -> ItemWrite<'_, S> {
     ItemWrite {
         common: &cfg.common,
         form: &cfg.form,
+        references: &cfg.references,
         touch: cfg.touch,
         before_query: &cfg.before_query,
         after_query: &cfg.after_query,

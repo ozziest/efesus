@@ -8,6 +8,7 @@ pub mod mailer;
 pub mod middlewares;
 pub mod migrate;
 pub mod presets;
+pub mod relations;
 pub mod rules;
 pub mod schema;
 pub mod v1;

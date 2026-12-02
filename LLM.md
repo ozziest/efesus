@@ -45,6 +45,7 @@ my-api/
     ├── forms.rs                # reusable Form values (fillable + rules)
     ├── presets.rs              # functions returning pre-configured builders
     ├── middlewares.rs          # auth and other request gates
+    ├── relations.rs            # Relation consts (has_one / has_many)
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
         ├── users.rs            # pub fn resource() -> Resource
@@ -215,6 +216,7 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | | |
 | `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | | |
 | `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | | |
+| `.check_references([Relation])` (appends) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
 | `.per_page(PerPage { default, min, max })` | | ✔ | | | | | | |
@@ -249,12 +251,12 @@ them:
 ### 6.2 Handler flows (`rex::handlers::*`; the steps `--explain` prints and `x-rex-steps` records)
 
 ```
-insert:   form.fillable → form.validate → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
+insert:   form.fillable → form.validate → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
 paginate: query.parse → query.base → ▸before_query → query.paginate → ▸after_query → 200
 list_all: query.parse → query.base → ▸before_query → query.all → ▸after_query → 200
 show:     query.parse → query.base → ▸before_query → query.find(404) → ▸after_query → 200
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
-          → [form.touch] → ▸before_update → action.update → ▸after_update → 200
+          → [form.references] → [form.touch] → ▸before_update → action.update → ▸after_update → 200
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
 force_delete: same as delete; query.base includes soft-deleted rows and action.delete is always a DELETE
@@ -517,6 +519,27 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
 - `timestamps` and `touch` set the current UTC time after validation. Their columns must be
   `Timestamp` columns, or the build fails with `REX-E016`.
 
+### 8.1 Relations and `check_references`
+
+```rust
+// src/relations.rs. Argument order: (name, column of this table, column of the other table).
+use rex::schema::Relation;
+pub const POST_AUTHOR: Relation = Relation::has_one("author", posts::USER_ID, users::ID);   // posts.user_id → users.id
+pub const USER_POSTS: Relation = Relation::has_many("posts", users::ID, posts::USER_ID);    // users.id ← posts.user_id
+
+// src/v1/posts.rs
+insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on update and patch
+```
+
+- After validation, each listed `has_one` foreign key that is set (not null) in the form must
+  point at an existing row. Otherwise:
+  `400 {"errors": {"user_id": ["Invalid value: user_id = 404"]}}`, and nothing is written.
+- Patch checks only the sent fields, not the stored foreign key.
+- A `has_many` relation, or one that does not start at the resource table, is a build error
+  (`REX-E023`, `REX-E010`).
+- The check does not know about soft delete: a soft-deleted row still counts as existing.
+- A relation creates no route and runs no query by itself.
+
 ## 9. Pagination
 
 `GET /api/v1/users?page=2&per_page=20`
@@ -536,7 +559,7 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
 
 | Situation | Response |
 |---|---|
-| validation or type error | `400 {"errors": {field: [..]}}` |
+| validation, type or reference error | `400 {"errors": {field: [..]}}` |
 | bad id | `400 {"error":"Unacceptable parameter: <raw>"}` |
 | row missing (or filtered by a hook) | `404 {"error":"The item is not found on <table>."}` |
 | unknown URL | `404 {"error":"Resource not found"}` |
@@ -552,11 +575,12 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
 | REX-E001 | version name is not alphanumeric |
 | REX-E002 | version added twice |
 | REX-E003 | resource path is not one URL segment |
-| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete) is not in the resource table |
+| REX-E010 | column (fillable, validate, timestamps, touch, soft_delete, a check_references foreign key) is not in the resource table |
 | REX-E011 | validation rule on a column that is not fillable |
 | REX-E013 | `force_delete` on a resource without `soft_delete` |
 | REX-E016 | timestamps/touch column is not a Timestamp |
 | REX-E017 | soft_delete column is not a nullable Timestamp |
+| REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
 
 ## 11. Transactions
@@ -592,9 +616,9 @@ These are planned but not built:
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
 - **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `with_trashed`/`?trashed=true`, `.under(Parent)`, `View`/hidden fields,
-  `check_references`. For now a `before_insert` hook does the reference check (see
-  `golden/src/v1/hooks/posts.rs`).
+- **Resource features:** `with_trashed`/`?trashed=true`, `.under(Parent)`, `View`/hidden fields.
+- **Relations:** only `check_references` uses them; include (`with`) and related filters do not
+  exist yet.
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
   `App::layer`, `rex new` and `rex relations suggest`.
 

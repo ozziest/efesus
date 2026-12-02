@@ -17,10 +17,20 @@ pub mod users {
 pub mod posts {
     use rex::schema::{Column, ColumnType, Table};
 
-    pub const TABLE: Table = Table::new("posts", ID, &[ID, TITLE]);
+    pub const TABLE: Table = Table::new("posts", ID, &[ID, TITLE, USER_ID]);
 
     pub const ID: Column = Column::new("posts", "id", ColumnType::BigInt);
     pub const TITLE: Column = Column::new("posts", "title", ColumnType::Text);
+    pub const USER_ID: Column = Column::new("posts", "user_id", ColumnType::BigInt).nullable();
+}
+
+pub mod relations {
+    use rex::schema::Relation;
+
+    use super::{posts, users};
+
+    pub const POST_AUTHOR: Relation = Relation::has_one("author", posts::USER_ID, users::ID);
+    pub const USER_POSTS: Relation = Relation::has_many("posts", users::ID, posts::USER_ID);
 }
 
 pub mod notes {
@@ -44,7 +54,7 @@ pub fn ddl(backend: &str) -> String {
                 created_at TIMESTAMPTZ,
                 updated_at TIMESTAMPTZ
             );
-            CREATE TABLE posts (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL);
+            CREATE TABLE posts (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, user_id BIGINT REFERENCES users (id));
             CREATE TABLE notes (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, deleted_at TIMESTAMPTZ)"
             .into(),
         _ => "
@@ -56,7 +66,7 @@ pub fn ddl(backend: &str) -> String {
                 created_at TIMESTAMP,
                 updated_at TIMESTAMP
             );
-            CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL);
+            CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, user_id INTEGER REFERENCES users (id));
             CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, deleted_at TIMESTAMP)"
             .into(),
     }

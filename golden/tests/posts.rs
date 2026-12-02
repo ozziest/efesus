@@ -45,12 +45,8 @@ async fn drafts_are_hidden_from_readers() {
 async fn the_author_must_exist() {
     each_backend(|env| async move {
         let r = env.client.post("/api/v1/posts", json!({ "user_id": 404, "title": "Hello", "body": "x" })).await;
-        assert_eq!(
-            (r.status, r.body["error"].as_str()),
-            (400, Some("Invalid value: user_id = 404")),
-            "[{}]",
-            env.backend
-        );
+        assert_eq!(r.status, 400, "[{}]", env.backend);
+        assert_eq!(r.body["errors"]["user_id"], json!(["Invalid value: user_id = 404"]), "[{}]", env.backend);
         let r = env.client.post("/api/v1/posts", json!({ "user_id": "one", "title": "Hello", "body": "x" })).await;
         assert_eq!(r.body["errors"]["user_id"], json!(["The user_id must be an integer."]));
         let r = env

@@ -4,7 +4,7 @@ use crate::context::EndpointKind;
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
-use crate::schema::{Column, ColumnType, Table};
+use crate::schema::{Column, ColumnType, Relation, RelationKind, Table};
 
 /// REX-E001: version names must be non-empty and alphanumeric.
 pub(crate) fn version_name(name: &str) -> Option<BuildError> {
@@ -39,6 +39,7 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
     match endpoint {
         EndpointDef::Insert(e) => {
             form(at, table, &e.form, &mut errors);
+            references(at, table, &e.references, &mut errors);
             if let Some((created, updated)) = e.timestamps {
                 timestamp_column(at, table, "timestamps", created, &mut errors);
                 timestamp_column(at, table, "timestamps", updated, &mut errors);
@@ -46,12 +47,14 @@ pub(crate) fn endpoint<S>(at: &str, table: &Table, endpoint: &EndpointDef<S>) ->
         }
         EndpointDef::Update(e) => {
             form(at, table, &e.form, &mut errors);
+            references(at, table, &e.references, &mut errors);
             if let Some(column) = e.touch {
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
         }
         EndpointDef::Patch(e) => {
             form(at, table, &e.form, &mut errors);
+            references(at, table, &e.references, &mut errors);
             if let Some(column) = e.touch {
                 timestamp_column(at, table, "touch", column, &mut errors);
             }
@@ -86,6 +89,26 @@ fn form(at: &str, table: &Table, form: &Form, errors: &mut Vec<BuildError>) {
                 ),
                 format!("add {} to .fillable([..]) or remove its rule.", column.name),
             ));
+        }
+    }
+}
+
+/// REX-E010 / REX-E023: `check_references` takes `has_one` relations that start at this table.
+fn references(at: &str, table: &Table, relations: &[Relation], errors: &mut Vec<BuildError>) {
+    for relation in relations {
+        if relation.kind != RelationKind::HasOne {
+            errors.push(BuildError::new(
+                "REX-E023",
+                at,
+                format!(
+                    "check_references: `{}` ({}) is has_many; only a has_one foreign key points at one row.",
+                    relation.name,
+                    relation.describe()
+                ),
+                "pass the has_one relation of this table's foreign key, e.g. Relation::has_one(\"author\", posts::USER_ID, users::ID).",
+            ));
+        } else {
+            belongs(at, table, "check_references", relation.local, errors);
         }
     }
 }

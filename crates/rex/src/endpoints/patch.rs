@@ -3,7 +3,7 @@ use crate::context::{AfterUpdate, BeforeUpdate, FoundItem, ItemQuery};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
 use crate::rules::Rules;
-use crate::schema::Column;
+use crate::schema::{Column, Relation};
 
 /// `PATCH /{path}/{id}` → `200` + the updated row. Flow: `rex::handlers::patch`.
 ///
@@ -12,6 +12,7 @@ use crate::schema::Column;
 pub struct Patch<S> {
     pub(crate) common: EndpointCommon<S, AfterUpdate<S>>,
     pub(crate) form: Form,
+    pub(crate) references: Vec<Relation>,
     pub(crate) touch: Option<Column>,
     pub(crate) before_query: Slot<ItemQuery<S>>,
     pub(crate) after_query: Slot<FoundItem<S>>,
@@ -24,6 +25,7 @@ pub fn patch<S: Send + Sync + 'static>() -> Patch<S> {
     Patch {
         common: EndpointCommon::default(),
         form: Form::new(),
+        references: Vec::new(),
         touch: None,
         before_query: Slot::new("before_query"),
         after_query: Slot::new("after_query"),
@@ -48,6 +50,13 @@ impl<S: Send + Sync + 'static> Patch<S> {
     /// Fillable + rules from a reusable `Form` (replaces both).
     pub fn form(mut self, form: Form) -> Self {
         self.form = form;
+        self
+    }
+
+    /// Checks that each `has_one` foreign key set in the form points at an existing row, after
+    /// validation: `400 { "errors": { "user_id": ["Invalid value: user_id = 404"] } }`. Appends.
+    pub fn check_references(mut self, relations: impl IntoIterator<Item = Relation>) -> Self {
+        self.references.extend(relations);
         self
     }
 

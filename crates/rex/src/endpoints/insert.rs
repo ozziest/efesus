@@ -3,12 +3,13 @@ use crate::context::{AfterInsert, BeforeInsert};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
 use crate::rules::Rules;
-use crate::schema::Column;
+use crate::schema::{Column, Relation};
 
 /// `POST /{path}` → `201` + the created row. Flow: `rex::handlers::insert`.
 pub struct Insert<S> {
     pub(crate) common: EndpointCommon<S, AfterInsert<S>>,
     pub(crate) form: Form,
+    pub(crate) references: Vec<Relation>,
     pub(crate) timestamps: Option<(Column, Column)>,
     pub(crate) before_insert: Slot<BeforeInsert<S>>,
     pub(crate) after_insert: Slot<AfterInsert<S>>,
@@ -19,6 +20,7 @@ pub fn insert<S: Send + Sync + 'static>() -> Insert<S> {
     Insert {
         common: EndpointCommon::default(),
         form: Form::new(),
+        references: Vec::new(),
         timestamps: None,
         before_insert: Slot::new("before_insert"),
         after_insert: Slot::new("after_insert"),
@@ -41,6 +43,13 @@ impl<S: Send + Sync + 'static> Insert<S> {
     /// Fillable + rules from a reusable `Form` (replaces both).
     pub fn form(mut self, form: Form) -> Self {
         self.form = form;
+        self
+    }
+
+    /// Checks that each `has_one` foreign key set in the form points at an existing row, after
+    /// validation: `400 { "errors": { "user_id": ["Invalid value: user_id = 404"] } }`. Appends.
+    pub fn check_references(mut self, relations: impl IntoIterator<Item = Relation>) -> Self {
+        self.references.extend(relations);
         self
     }
 

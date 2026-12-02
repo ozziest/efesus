@@ -4,6 +4,7 @@ use rex::prelude::*;
 
 use super::hooks;
 use crate::app::Resource;
+use crate::relations::POST_AUTHOR;
 use crate::schema::posts::{self, CREATED_AT, DELETED_AT, UPDATED_AT};
 use crate::{forms, middlewares, presets};
 
@@ -13,8 +14,8 @@ pub fn resource() -> Resource {
         .add(
             insert()
                 .form(forms::new_post())
-                .timestamps(CREATED_AT, UPDATED_AT)
-                .before_insert_hook(hooks::posts::author_must_exist),
+                .check_references([POST_AUTHOR]) // the author must exist
+                .timestamps(CREATED_AT, UPDATED_AT),
         )
         .add(
             presets::standard_list()
