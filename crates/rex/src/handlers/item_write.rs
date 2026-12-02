@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 
 use super::insert::{references_detail, validate_detail};
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, check_parents, columns_list, find, item_query, parents_steps, parse_id,
+    Deleted, Outcome, Step, base_detail, check_parents, fillable_detail, find, item_query, parents_steps, parse_id,
     pk_value, present, slot_steps, step, view_steps,
 };
 use crate::context::{AfterUpdate, BeforeUpdate, EndpointInfo, FoundItem, ItemQuery, RequestCtx};
@@ -56,7 +56,7 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: ItemW
     let ctx = cfg.after_query.run(ctx.into_found(item)).await?;
 
     step("form.fillable");
-    let mut form = form::pick(ctx.req.body(), cfg.form.fillable_columns())?;
+    let mut form = form::pick(&ctx.req, cfg.form)?;
 
     step("form.validate");
     match cfg.rules_on {
@@ -98,7 +98,7 @@ pub(crate) fn describe<S: Send + Sync + 'static>(cfg: ItemWrite<'_, S>, info: &E
     steps.extend(slot_steps(cfg.before_query));
     steps.push(Step::new("query.find", "LIMIT 1 → 404"));
     steps.extend(slot_steps(cfg.after_query));
-    steps.push(Step::new("form.fillable", columns_list(cfg.form.fillable_columns())));
+    steps.push(Step::new("form.fillable", fillable_detail(cfg.form)));
     let validate = validate_detail(cfg.form.rules());
     steps.push(Step::new(
         "form.validate",

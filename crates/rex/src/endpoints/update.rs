@@ -52,6 +52,12 @@ impl<S: Send + Sync + 'static> Update<S> {
         self
     }
 
+    /// Unknown body keys are a 400 instead of being dropped (see `Form::reject_unknown`).
+    pub fn reject_unknown(mut self) -> Self {
+        self.form = self.form.reject_unknown();
+        self
+    }
+
     /// Fillable + rules from a reusable `Form` (replaces both).
     pub fn form(mut self, form: Form) -> Self {
         self.form = form;

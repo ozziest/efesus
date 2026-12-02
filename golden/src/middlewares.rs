@@ -30,7 +30,32 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::constant_time_eq;
+    use std::sync::Arc;
+
+    use rex::prelude::*;
+    use rex::{EndpointInfo, EndpointKind};
+
+    use super::{Admin, constant_time_eq, require_admin};
+    use crate::app::{AppState, RequestCtx};
+    use crate::mailer::Mailer;
+    use crate::schema::users;
+
+    fn ctx(authorization: Option<&str>) -> RequestCtx {
+        let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: "secret".into() };
+        let mut ctx = RequestCtx::test(state, EndpointInfo::test(&users::TABLE, EndpointKind::Delete));
+        if let Some(value) = authorization {
+            ctx.req = Request::test().with_header("authorization", value);
+        }
+        ctx
+    }
+
+    #[tokio::test]
+    async fn require_admin_checks_the_token() {
+        let ok = require_admin(ctx(Some("Bearer secret"))).await;
+        assert!(ok.is_ok_and(|ctx| ctx.req.extension::<Admin>().is_some()));
+        assert!(require_admin(ctx(Some("Bearer wrong"))).await.is_err());
+        assert!(require_admin(ctx(None)).await.is_err());
+    }
 
     #[test]
     fn compares_tokens() {

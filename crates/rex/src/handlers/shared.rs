@@ -165,6 +165,12 @@ pub(crate) fn pk_value(table: &Table, item: &Record) -> Result<SqlValue, Halt> {
     to_typed(pk, value).map_err(|e| Halt::internal(format!("primary key of loaded row is invalid: {}", e.message)))
 }
 
+/// `form.fillable` detail: the columns, and whether unknown keys are a 400.
+pub(crate) fn fillable_detail(form: &crate::form::Form) -> String {
+    let columns = columns_list(form.fillable_columns());
+    if form.rejects_unknown() { format!("{columns} · unknown keys → 400") } else { columns }
+}
+
 pub(crate) fn columns_list(columns: &[crate::schema::Column]) -> String {
     if columns.is_empty() {
         "(none: empty form)".to_string()

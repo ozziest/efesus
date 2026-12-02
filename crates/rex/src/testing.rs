@@ -74,9 +74,25 @@ impl TestClient {
         self.send(Method::DELETE, path, None).await
     }
 
-    /// Sends raw bytes (for malformed-body tests).
+    /// Sends raw bytes as JSON (for malformed-body tests).
     pub async fn send_raw(&self, method: Method, path: &str, body: impl Into<Body>) -> TestResponse {
-        let mut request = HttpRequest::builder().method(method).uri(path).header("content-type", "application/json");
+        self.send_typed(method, path, "application/json", body).await
+    }
+
+    /// Sends an `application/x-www-form-urlencoded` body, e.g. `"name=Ada&age=36"`.
+    pub async fn send_form(&self, method: Method, path: &str, body: &str) -> TestResponse {
+        self.send_typed(method, path, "application/x-www-form-urlencoded", body.to_string()).await
+    }
+
+    /// Sends `body` with the given `content-type`.
+    pub async fn send_typed(
+        &self,
+        method: Method,
+        path: &str,
+        content_type: &str,
+        body: impl Into<Body>,
+    ) -> TestResponse {
+        let mut request = HttpRequest::builder().method(method).uri(path).header("content-type", content_type);
         for (name, value) in &self.headers {
             request = request.header(name.as_str(), value.as_str());
         }

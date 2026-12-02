@@ -29,6 +29,7 @@ mod item;
 mod list;
 mod request;
 mod show;
+mod testing;
 mod update;
 
 pub use delete::{AfterDelete, BeforeDelete};

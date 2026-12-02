@@ -79,15 +79,21 @@ async fn to_request(
     let bytes = axum::body::to_bytes(body, body_limit)
         .await
         .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "The request body is too large."))?;
-    let body = if bytes.iter().all(u8::is_ascii_whitespace) {
-        serde_json::Value::Null
-    } else {
-        serde_json::from_slice(&bytes).map_err(|_| ApiError::bad_request("The request body is not valid JSON."))?
-    };
-    let mut req = Request::new(parts.method, parts.uri.path())
-        .with_query(parts.uri.query().unwrap_or(""))
-        .with_headers(parts.headers)
-        .with_body(body);
+    let is_form = parts
+        .headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("application/x-www-form-urlencoded"));
+    let empty = bytes.iter().all(u8::is_ascii_whitespace);
+    let req = Request::new(parts.method, parts.uri.path()).with_query(parts.uri.query().unwrap_or(""));
+    let mut req = match (empty, is_form) {
+        (true, _) => req.with_body(serde_json::Value::Null),
+        (false, true) => req.with_form_body(crate::http::form_body(&bytes).map_err(ApiError::bad_request)?),
+        (false, false) => req.with_body(
+            serde_json::from_slice(&bytes).map_err(|_| ApiError::bad_request("The request body is not valid JSON."))?,
+        ),
+    }
+    .with_headers(parts.headers);
     if let Some(Path(params)) = params {
         req = req.with_params(params);
     }

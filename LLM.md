@@ -218,6 +218,7 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | | |
 | `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | | |
 | `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | | |
+| `.reject_unknown()` (unknown body keys → 400) | ✔ | | | | ✔ | ✔ | | |
 | `.check_references([Relation])` (appends) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
@@ -511,8 +512,22 @@ async fn lowercases_the_email() -> Result<(), Halt> {
 }
 ```
 
-`test(..)` constructors exist on `BeforeInsert`, `AfterInsert`, `BeforeUpdate` and `BeforeDelete`.
-`db` connects only if a query runs.
+Every context type has a `test(..)` constructor; the arguments are its slot fields in order:
+
+| Constructor | Arguments after `(state, endpoint, ..)` |
+|---|---|
+| `RequestCtx::test` | – |
+| `BeforeInsert::test` / `AfterInsert::test` | `form` / `form, item` |
+| `ListQuery::test` | `query` (`page` is `None`; set it for a paginate hook) |
+| `PageResult::test` / `AllResult::test` | `result: Page` / `result: Vec<Record>` |
+| `ShowQuery::test` / `ShowResult::test` | `query` / `item` |
+| `ItemQuery::test` / `FoundItem::test` | `query` / `query, item` |
+| `BeforeUpdate::test` / `AfterUpdate::test` | `item, form` |
+| `BeforeDelete::test` / `AfterDelete::test` | `item` |
+
+`db` connects only if a query runs. The request is `Request::test()`; to test headers or path
+params, replace it: `ctx.req = Request::test().with_header("authorization", "Bearer x").with_param("user_id", "7");`
+(see the `require_admin` test in `golden/src/middlewares.rs`).
 
 ### 7.7 Middlewares
 
@@ -576,7 +591,13 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
 ```
 
 - Fillable: body keys outside the list are dropped silently, so a client cannot set `id` or
-  `is_admin`. A body that is not a JSON object returns 400.
+  `is_admin`. With `Form::reject_unknown()` (or `.reject_unknown()` on the endpoint) they are a
+  `400 {"errors": {"is_admin": ["The is_admin field is not allowed."]}}` instead. A body that is
+  not an object returns 400.
+- Bodies: `application/json`, or `application/x-www-form-urlencoded`. Form values are strings;
+  Rex converts them by column type before validation (`"36"` → `36` for an integer column;
+  `true/1/on`, `false/0/off` for a boolean). A value that does not convert stays a string and
+  fails the type check. A key sent twice, or invalid UTF-8, is a 400.
 - Rules: `required`, `string`, `integer`, `numeric`, `boolean`, `email`, `min(n)`, `max(n)`,
   `between(a, b)`, `in_list([..])` and `custom("name", |value, record| Ok(()) / Err(msg))`.
   - `min`, `max` and `between` count characters for strings and items for arrays, and compare the
@@ -639,7 +660,7 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 | row missing (or filtered by a hook) | `404 {"error":"The item is not found on <table>."}` |
 | unknown URL | `404 {"error":"Resource not found"}` |
 | wrong method on a known path | `405 {"error":"Method not allowed"}` |
-| invalid JSON / non-object body | `400` |
+| invalid JSON / non-object body / bad form body | `400` |
 | body too large | `413` |
 | programmer error, DB error, schema drift, panic | `500 {"error":"Internal server error"}`; the log has the detail and the fix |
 
@@ -680,6 +701,8 @@ assert_eq!(r.status, 201);           // r.body: Value, r.text, r.headers, r.step
 
 let admin = client.with_header("authorization", "Bearer test-token");   // a client that always sends it
 assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
+client.patch(path, json!({..})).await;                                   // get, post, put, patch, delete
+client.send_form(Method::POST, "/api/v1/users", "name=Ada&age=36").await;   // urlencoded body
 ```
 
 - Run every integration test on both SQLite and Postgres. `golden/tests/common/mod.rs` has the
@@ -697,6 +720,7 @@ These are planned but not built:
 - **Resource features:** `with_trashed`/`?trashed=true`.
 - **Relations:** only `check_references` uses them; include (`with`) and related filters do not
   exist yet.
+- **Bodies:** multipart (file upload).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
   `App::layer`, `rex new` and `rex relations suggest`.
 

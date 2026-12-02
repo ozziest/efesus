@@ -14,6 +14,7 @@ use crate::schema::Column;
 pub struct Form {
     pub(crate) fillable: Vec<Column>,
     pub(crate) rules: Option<Rules>,
+    pub(crate) reject_unknown: bool,
 }
 
 impl Form {
@@ -36,6 +37,17 @@ impl Form {
     pub fn validate(mut self, rules: Rules) -> Self {
         self.rules = Some(rules);
         self
+    }
+
+    /// A body key that is not fillable becomes a 400 (`The is_admin field is not allowed.`)
+    /// instead of being dropped silently.
+    pub fn reject_unknown(mut self) -> Self {
+        self.reject_unknown = true;
+        self
+    }
+
+    pub fn rejects_unknown(&self) -> bool {
+        self.reject_unknown
     }
 
     pub fn fillable_columns(&self) -> &[Column] {

@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 
-use super::shared::{Outcome, Step, check_parents, columns_list, parents_steps, present, slot_steps, step, view_steps};
+use super::shared::{
+    Outcome, Step, check_parents, fillable_detail, parents_steps, present, slot_steps, step, view_steps,
+};
 use crate::context::{BeforeInsert, EndpointInfo, RequestCtx};
 use crate::endpoints::Insert;
 use crate::error::Halt;
@@ -27,7 +29,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
     let parent = check_parents(&ctx.db, &ctx.req, &cfg.common.parents).await?;
 
     step("form.fillable");
-    let mut form = form::pick(ctx.req.body(), cfg.form.fillable_columns())?;
+    let mut form = form::pick(&ctx.req, &cfg.form)?;
 
     step("form.validate");
     form::validate(table, cfg.form.rules(), &form)?;
@@ -68,7 +70,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Insert<S
 pub fn describe_insert<S: Send + Sync + 'static>(cfg: &Insert<S>, _info: &EndpointInfo) -> Vec<Step> {
     let parents = &cfg.common.parents;
     let mut steps = parents_steps(parents);
-    steps.push(Step::new("form.fillable", columns_list(cfg.form.fillable_columns())));
+    steps.push(Step::new("form.fillable", fillable_detail(&cfg.form)));
     steps.push(Step::new("form.validate", validate_detail(cfg.form.rules())));
     if let Some(parent) = parents.last()
         && let (Some(link), Some(param)) = (parent.link, parent.param)

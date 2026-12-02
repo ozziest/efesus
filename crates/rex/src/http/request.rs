@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
-use axum::http::{Extensions, HeaderMap, Method};
+use axum::http::{Extensions, HeaderMap, HeaderName, HeaderValue, Method};
 use serde_json::Value;
+
+use super::urlencoded;
 
 /// An incoming request, already parsed. Hooks read it through `ctx.req`.
 #[derive(Debug, Clone)]
@@ -13,7 +15,18 @@ pub struct Request {
     query: Vec<(String, String)>,
     headers: HeaderMap,
     body: Value,
+    body_kind: BodyKind,
     extensions: Extensions,
+}
+
+/// How the body arrived. Form bodies carry only strings; `form::pick` converts them to the
+/// column types (`"36"` → `36` for an integer column).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyKind {
+    /// `application/json` (also no body at all).
+    Json,
+    /// `application/x-www-form-urlencoded`.
+    Form,
 }
 
 impl Request {
@@ -26,6 +39,7 @@ impl Request {
             query: Vec::new(),
             headers: HeaderMap::new(),
             body: Value::Null,
+            body_kind: BodyKind::Json,
             extensions: Extensions::new(),
         }
     }
@@ -42,7 +56,7 @@ impl Request {
 
     pub fn with_query(mut self, raw: impl Into<String>) -> Self {
         self.query_raw = raw.into();
-        self.query = parse_query(&self.query_raw);
+        self.query = urlencoded::pairs_lossy(&self.query_raw);
         self
     }
 
@@ -51,8 +65,30 @@ impl Request {
         self
     }
 
+    /// Adds one header (for tests). An invalid name or value is not added.
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        if let (Ok(name), Ok(value)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+            self.headers.append(name, value);
+        }
+        self
+    }
+
+    /// Adds one path parameter (for tests): `with_param("user_id", "7")`.
+    pub fn with_param(mut self, name: &str, value: &str) -> Self {
+        self.params.insert(name.to_string(), value.to_string());
+        self
+    }
+
     pub fn with_body(mut self, body: Value) -> Self {
         self.body = body;
+        self.body_kind = BodyKind::Json;
+        self
+    }
+
+    /// A form body (`application/x-www-form-urlencoded`): an object of string values.
+    pub fn with_form_body(mut self, body: serde_json::Map<String, Value>) -> Self {
+        self.body = Value::Object(body);
+        self.body_kind = BodyKind::Form;
         self
     }
 
@@ -94,9 +130,13 @@ impl Request {
         self.header("authorization")?.strip_prefix("Bearer ").map(str::trim)
     }
 
-    /// The parsed JSON body (`Value::Null` when there is no body).
+    /// The parsed body (`Value::Null` when there is no body). A form body is an object of strings.
     pub fn body(&self) -> &Value {
         &self.body
+    }
+
+    pub fn body_kind(&self) -> BodyKind {
+        self.body_kind
     }
 
     /// Stores a typed value for later steps of this request (a middleware sets, a hook reads).
@@ -110,51 +150,6 @@ impl Request {
     /// route stored one: handle it (e.g. `ok_or_else(|| ApiError::unauthorized(..))?`).
     pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.extensions.get::<T>()
-    }
-}
-
-fn parse_query(raw: &str) -> Vec<(String, String)> {
-    form_urlencoded_pairs(raw)
-}
-
-/// Minimal `application/x-www-form-urlencoded` decoding for query strings.
-fn form_urlencoded_pairs(raw: &str) -> Vec<(String, String)> {
-    raw.split('&')
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| {
-            let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-            (decode(k), decode(v))
-        })
-        .collect()
-}
-
-fn decode(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < bytes.len() => match (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                (Some(h), Some(l)) => {
-                    out.push(h * 16 + l);
-                    i += 2;
-                }
-                _ => out.push(b'%'),
-            },
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-fn hex(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
     }
 }
 
@@ -180,11 +175,5 @@ mod tests {
         assert_eq!(r.extension::<AuthUser>(), None);
         r.insert_extension(AuthUser(7));
         assert_eq!(r.clone().extension::<AuthUser>(), Some(&AuthUser(7)));
-    }
-
-    #[test]
-    fn decodes_trailing_percent() {
-        assert_eq!(decode("a%"), "a%");
-        assert_eq!(decode("a%4"), "a%4");
     }
 }
