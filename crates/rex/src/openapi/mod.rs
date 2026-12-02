@@ -11,9 +11,11 @@
 //! - `registry`: named shapes in `components/schemas`; `document` puts it all together.
 
 mod body;
+mod custom;
 mod document;
 mod filter;
 mod input;
+mod middleware;
 mod operation;
 mod params;
 mod reads;
@@ -21,6 +23,8 @@ mod registry;
 mod responses;
 mod row;
 mod schema;
+mod shape;
 mod writes;
 
 pub(crate) use document::document;
+pub(crate) use middleware::schemes;

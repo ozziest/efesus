@@ -21,6 +21,8 @@ pub struct CustomRoute<S> {
     pub(crate) transaction: bool,
     pub(crate) middleware: Slot<RequestCtx<S>>,
     pub(crate) handler: Arc<dyn RouteHandler<S>>,
+    /// `.doc(..)`: the OpenAPI operation. `None`: listed as `Custom endpoint (<handler>)`.
+    pub(crate) doc: Option<crate::documentation::RouteDocument>,
 }
 
 impl<S: Send + Sync + 'static> RouteBuilder<S> {
@@ -49,6 +51,7 @@ impl<S: Send + Sync + 'static> RouteBuilder<S> {
             transaction: self.transaction,
             middleware: self.middleware,
             handler: Arc::new(handler),
+            doc: None,
         }
     }
 }
@@ -62,6 +65,7 @@ impl<S: Send + Sync + 'static> CustomRoute<S> {
             transaction: false,
             middleware: Slot::new("middleware"),
             handler: Arc::new(super::StaticJson { name, body: Arc::new(body) }),
+            doc: None,
         }
     }
 
@@ -78,6 +82,7 @@ impl<S: Send + Sync + 'static> CustomRoute<S> {
             transaction: false,
             middleware: Slot::new("middleware"),
             handler: Arc::new(super::StaticPage { name, html: Arc::new(html), headers: Arc::new(headers) }),
+            doc: None,
         }
     }
 }
@@ -85,5 +90,11 @@ impl<S: Send + Sync + 'static> CustomRoute<S> {
 impl<S: 'static> CustomRoute<S> {
     pub fn handler_name(&self) -> &'static str {
         self.handler.name()
+    }
+
+    /// Documents the route in the OpenAPI document (replaces).
+    pub fn doc(mut self, document: crate::documentation::RouteDocument) -> Self {
+        self.doc = Some(document);
+        self
     }
 }

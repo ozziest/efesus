@@ -98,6 +98,45 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests: wait `Retry-After` seconds.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "retry-after": {
+                "description": "Seconds until the limit resets.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "x-ratelimit-limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "x-ratelimit-remaining": {
+                "description": "Requests left in this window (0 here).",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -715,13 +754,36 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "tags": [
           "users"
         ],
         "summary": "Delete a users item",
-        "description": "Removes the item from the table."
+        "description": "Removes the item from the table.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ]
       }
     },
     "/api/v1/posts": {
@@ -1394,13 +1456,36 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "tags": [
           "posts"
         ],
         "summary": "Soft delete a posts item",
-        "description": "Soft delete: sets `deleted_at` to the current time. The item stays in the table; reads leave it out.\n\nA soft-deleted item is not found (404)."
+        "description": "Soft delete: sets `deleted_at` to the current time. The item stays in the table; reads leave it out.\n\nA soft-deleted item is not found (404).",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ]
       }
     },
     "/api/v1/posts/{id}/force": {
@@ -1483,13 +1568,36 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "tags": [
           "posts"
         ],
         "summary": "Permanently delete a posts item",
-        "description": "Removes the item from the table, soft-deleted or not."
+        "description": "Removes the item from the table, soft-deleted or not.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ]
       }
     },
     "/api/v1/users/{user_id}/posts": {
@@ -2478,13 +2586,36 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The admin token is missing or wrong.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "tags": [
           "tags"
         ],
         "summary": "Delete a tags item",
-        "description": "Removes the item from the table."
+        "description": "Removes the item from the table.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ]
       }
     },
     "/health": {
@@ -2492,11 +2623,53 @@
         "operationId": "-.-.custom",
         "parameters": [],
         "responses": {
-          "default": {
-            "description": "Defined by the handler."
+          "200": {
+            "description": "Up.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error (details are only in the server log).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "summary": "Custom endpoint (golden::health::check)"
+        "summary": "Health check",
+        "description": "Answers when the server and its database work."
       }
     }
   },
@@ -2641,6 +2814,10 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Added by a view map."
           }
         }
       },
@@ -3075,6 +3252,13 @@
           }
         },
         "description": "Keys that are not fillable are dropped."
+      }
+    },
+    "securitySchemes": {
+      "adminToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The server's ADMIN_TOKEN."
       }
     }
   }

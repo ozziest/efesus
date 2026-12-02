@@ -7,7 +7,7 @@ use crate::schema::users;
 
 /// What anyone may see of a user in a list: no email.
 pub fn public_user() -> View {
-    View::new(&users::TABLE).hide([users::EMAIL]).map(add_display_name)
+    View::new(&users::TABLE).hide([users::EMAIL]).map(add_display_name).document_field("display_name", ColumnType::Text) // the map's field, for the OpenAPI document
 }
 
 /// `"Ada (36)"`, or just `"Ada"` without an age.

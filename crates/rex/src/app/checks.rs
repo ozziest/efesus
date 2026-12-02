@@ -300,6 +300,7 @@ pub(crate) fn view(at: &str, table: &Table, view: Option<&View>) -> Vec<BuildErr
     for column in &view.hidden {
         belongs(at, table, "view.hide", *column, &mut errors);
     }
+    errors.extend(super::doc_checks::documented_fields(at, table, view));
     errors
 }
 

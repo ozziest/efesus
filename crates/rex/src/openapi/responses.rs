@@ -29,6 +29,16 @@ impl Errors {
         }
     }
 
+    /// `$ref` of `{ "error": .. }`.
+    pub(crate) fn error_ref(&self) -> Value {
+        self.error.clone()
+    }
+
+    /// `$ref` of `{ "errors": { .. } }`.
+    pub(crate) fn validation_ref(&self) -> Value {
+        self.validation.clone()
+    }
+
     /// `{ "error": .. }` with this description.
     pub(crate) fn error(&self, description: &str) -> Value {
         json_body(description, self.error.clone())

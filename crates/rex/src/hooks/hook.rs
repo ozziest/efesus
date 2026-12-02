@@ -10,6 +10,10 @@ pub trait Hook<C>: Send + Sync + 'static {
     /// The function's full path (e.g. `my_api::v1::hooks::users::hash_password`), for
     /// `--explain` and logs. Closures show up as `{{closure}}`; prefer named functions.
     fn name(&self) -> &'static str;
+    /// What a `DocumentedMiddleware` adds to the OpenAPI document; `None` for plain functions.
+    fn documentation(&self) -> Option<&crate::documentation::MiddlewareDocumentation> {
+        None
+    }
 }
 
 impl<C, F, Fut> Hook<C> for F

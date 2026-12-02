@@ -11,7 +11,7 @@ pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
         .add(
             presets::transactional(insert())
-                .middleware(middlewares::limit_signups)
+                .middleware(middlewares::signup_limit())
                 .form(forms::new_user())
                 .timestamps(CREATED_AT, UPDATED_AT)
                 .before_insert_hook(hooks::users::normalize_email)
@@ -24,7 +24,7 @@ pub fn resource() -> Resource {
         .add(patch().form(forms::user_update()).touch(UPDATED_AT)) // rules see the row + the sent fields
         .add(
             presets::transactional(delete())
-                .middleware(middlewares::require_admin)
+                .middleware(middlewares::admin())
                 .before_delete_hook(hooks::users::refuse_if_user_has_posts),
         )
 }

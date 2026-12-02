@@ -2,7 +2,7 @@ use super::RecordMap;
 use crate::error::Halt;
 use crate::http::Request;
 use crate::record::Record;
-use crate::schema::{Column, Table};
+use crate::schema::{Column, ColumnType, Table};
 
 /// What a row of `table` looks like in a response.
 ///
@@ -24,12 +24,22 @@ pub struct View {
     pub(crate) table: &'static Table,
     pub(crate) hidden: Vec<Column>,
     pub(crate) maps: Vec<RecordMap>,
+    /// `.document_field(..)`: fields maps add, for the OpenAPI document.
+    pub(crate) documented: Vec<DocumentedField>,
+}
+
+/// A field a view map adds, as the document shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentedField {
+    pub name: &'static str,
+    pub ty: ColumnType,
+    pub nullable: bool,
 }
 
 impl View {
     /// A view of `table` that changes nothing until `hide` or `map` is called.
     pub fn new(table: &'static Table) -> Self {
-        Self { table, hidden: Vec::new(), maps: Vec::new() }
+        Self { table, hidden: Vec::new(), maps: Vec::new(), documented: Vec::new() }
     }
 
     /// The row as stored, said explicitly.
@@ -52,10 +62,25 @@ impl View {
         self
     }
 
-    /// Adds `other`'s hidden columns and maps after this view's.
+    /// Writes a field a map adds into the OpenAPI document (Rex cannot see inside the map):
+    /// `.map(add_display_name).document_field("display_name", ColumnType::Text)`. Appends.
+    /// The name may not be a column of the table (`REX-E034`).
+    pub fn document_field(mut self, name: &'static str, ty: ColumnType) -> Self {
+        self.documented.push(DocumentedField { name, ty, nullable: false });
+        self
+    }
+
+    /// Like `document_field`, for a field that may be `null`.
+    pub fn document_nullable_field(mut self, name: &'static str, ty: ColumnType) -> Self {
+        self.documented.push(DocumentedField { name, ty, nullable: true });
+        self
+    }
+
+    /// Adds `other`'s hidden columns, maps and documented fields after this view's.
     pub fn extend(mut self, other: View) -> Self {
         self.hidden.extend(other.hidden);
         self.maps.extend(other.maps);
+        self.documented.extend(other.documented);
         self
     }
 

@@ -37,6 +37,19 @@ pub(crate) fn document<S: 'static>(routes: &[Route<S>], base: Option<&Value>) ->
     if let Some(schemas) = doc["components"]["schemas"].as_object_mut() {
         schemas.extend(components.into_schemas());
     }
+    // Schemes of documented middlewares; one name, one definition (REX-E032 at build).
+    // (Indexing a missing key mutably would insert `null`, so only touch it when needed.)
+    let used = super::schemes(routes.iter().flat_map(|r| r.middleware.documentation()));
+    if !used.is_empty() {
+        if !doc["components"]["securitySchemes"].is_object() {
+            doc["components"]["securitySchemes"] = json!({});
+        }
+        if let Some(defined) = doc["components"]["securitySchemes"].as_object_mut() {
+            for scheme in used {
+                defined.entry(scheme.name.to_string()).or_insert(scheme.definition);
+            }
+        }
+    }
     doc
 }
 

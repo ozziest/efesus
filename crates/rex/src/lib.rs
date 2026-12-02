@@ -17,6 +17,7 @@ pub mod app;
 pub mod context;
 pub mod db;
 pub mod docs_ui;
+pub mod documentation;
 pub mod endpoints;
 pub mod env;
 pub mod error;

@@ -10,8 +10,10 @@ use super::checks;
 use super::config::AppConfig;
 use super::conflicts::find_conflicts;
 use super::layers::{LayerFn, layer_fn};
+use super::route::Route;
 use super::version::Version;
 use crate::db::Database;
+use crate::endpoints::EndpointDef;
 use crate::error::{BuildError, BuildErrors};
 use crate::route::CustomRoute;
 
@@ -156,6 +158,7 @@ impl<S: Send + Sync + 'static> App<S> {
         }
 
         let Assembly { mut errors, routes, .. } = assembly;
+        errors.extend(document_checks(&routes, self.openapi_base.as_ref()));
         let pairs: Vec<(String, String)> = routes.iter().map(|r| (r.method.to_string(), r.path.clone())).collect();
         for problem in find_conflicts(&pairs) {
             errors.push(BuildError::new(
@@ -172,4 +175,20 @@ impl<S: Send + Sync + 'static> App<S> {
         let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config, layers: self.layers };
         Ok(BuiltApp::new(routes, runtime, openapi))
     }
+}
+
+/// REX-E032 and REX-E033: the documentation written by hand fits the routes.
+fn document_checks<S: 'static>(routes: &[Route<S>], base: Option<&serde_json::Value>) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    for route in routes {
+        if let EndpointDef::Custom(custom) = &route.endpoint
+            && let Some(doc) = &custom.doc
+        {
+            let at = format!("{} {}", route.method, route.path);
+            errors.extend(super::doc_checks::route_document(&at, &route.path, doc));
+        }
+    }
+    let used = crate::openapi::schemes(routes.iter().flat_map(|r| r.middleware.documentation()));
+    errors.extend(super::doc_checks::security_schemes(&used, base));
+    errors
 }

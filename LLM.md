@@ -171,7 +171,40 @@ What the document contains:
   - `trashed`.
   - Path parameters are typed by their column, and `Accept-Language` is listed when the version has several languages.
 - **Names.** Shapes live in `components/schemas` under names that describe them (`users.without_email`, `posts.with_author`, `v1.users.insert.body`). The names do not change when routes move. Names in your `openapi_base` are never taken.
-- **Not generated.** Custom routes appear as `Custom endpoint (<handler>)`. Hooks and middlewares are your code, so 401/403/429 and the types of map extras are not generated.
+- **Written by hand.** Rex cannot see inside your functions, so write what they mean next to them (`rex::documentation`, all in the prelude):
+
+```rust
+// A middleware plus its documentation; it runs exactly like `require_admin`.
+pub fn admin() -> DocumentedMiddleware<AppState> {
+    DocumentedMiddleware::new(require_admin)
+        .security(SecurityScheme::bearer("adminToken"))   // also basic, api_key_header/query/cookie, custom
+        .responds(401, "The admin token is missing or wrong.")
+}
+pub fn signup_limit() -> DocumentedMiddleware<AppState> {
+    DocumentedMiddleware::new(limit_signups).rate_limited()   // 429 + Retry-After, X-RateLimit-*
+}
+.add(delete().middleware(middlewares::admin()))
+
+// A custom route; without .doc(..) it is listed as `Custom endpoint (<handler>)`.
+route::get("/stats/{day}").handler(stats).doc(
+    RouteDocument::new("Sign-up counts of one day")
+        .path_param("day", Shape::json(json!({ "type": "integer" })))
+        .query("verbose", "More detail.", Shape::json(json!({ "type": "boolean" })))
+        .response(200, "The counts.", Shape::view(views::public_user()))   // or json, table, list, page
+        .response(404, "No stats.", Shape::error()),                      // or validation_errors, empty
+)
+
+// A field a view map adds.
+View::new(&users::TABLE).map(add_display_name).document_field("display_name", ColumnType::Text)
+```
+
+  - A plain middleware function still works; it just adds nothing to the document.
+  - Each documented middleware's schemes are alternatives; several documented middlewares on one route all apply.
+  - Build errors:
+    - `REX-E032`: one scheme name with two definitions, also against `openapi_base`.
+    - `REX-E033`: a `path_param` that is not in the path, a status outside 100–599, or a status documented twice.
+    - `REX-E034`: `document_field` names a column, or the same field twice.
+  - The compiler cannot check that a map really adds a field, or that a handler really sends what its document says. Conformance tests catch that: the golden tests check real responses against the document.
 
 The document is generated at build even without `.openapi(path)`: `app.openapi()` returns it
 and `cargo run -- rex openapi` prints it (for client generators, or a CI diff of the API).

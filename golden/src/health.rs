@@ -3,8 +3,23 @@
 
 use rex::prelude::*;
 
-use crate::app::RequestCtx;
+use crate::app::{AppState, RequestCtx};
 use crate::schema::users;
+
+/// The route and its documentation (Rex cannot see what a handler sends).
+pub fn route() -> rex::route::CustomRoute<AppState> {
+    route::get("/health").handler(check).doc(
+        RouteDocument::new("Health check").description("Answers when the server and its database work.").response(
+            200,
+            "Up.",
+            Shape::json(json!({
+                "type": "object",
+                "properties": { "status": { "const": "ok" } },
+                "required": ["status"],
+            })),
+        ),
+    )
+}
 
 /// `200 {"status":"ok"}` when the database answers.
 pub async fn check(ctx: RequestCtx) -> Result<Response, Halt> {

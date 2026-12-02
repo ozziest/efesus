@@ -1,9 +1,25 @@
 //! Middlewares: `async fn(ctx: RequestCtx) -> HookResult<RequestCtx>`, attached with
 //! `Resource::middleware(..)` or `<endpoint>.middleware(..)`. They run before the transaction.
+//!
+//! Rex cannot see what a middleware checks, so each one is attached as a
+//! `DocumentedMiddleware`: the function plus what it means for clients. The OpenAPI document
+//! of every endpoint it guards says so.
 
 use rex::prelude::*;
 
-use crate::app::RequestCtx;
+use crate::app::{AppState, RequestCtx};
+
+/// Admin-only endpoints: the bearer token, or 401.
+pub fn admin() -> DocumentedMiddleware<AppState> {
+    DocumentedMiddleware::new(require_admin)
+        .security(SecurityScheme::bearer("adminToken").description("The server's ADMIN_TOKEN."))
+        .responds(401, "The admin token is missing or wrong.")
+}
+
+/// Sign-ups: 429 after too many from one client IP in a minute.
+pub fn signup_limit() -> DocumentedMiddleware<AppState> {
+    DocumentedMiddleware::new(limit_signups).rate_limited()
+}
 
 /// Who passed `require_admin`. Hooks read it with `ctx.req.extension::<Admin>()`.
 #[derive(Clone)]

@@ -39,6 +39,19 @@ impl<C> Slot<C> {
     }
 }
 
+impl<C: 'static> Slot<C> {
+    /// The documentation of every `DocumentedMiddleware` here, in order.
+    pub(crate) fn documentation(&self) -> Vec<&crate::documentation::MiddlewareDocumentation> {
+        self.entries
+            .iter()
+            .filter_map(|entry| match entry {
+                SlotEntry::Hook(hook) => hook.documentation(),
+                SlotEntry::Event(_) => None,
+            })
+            .collect()
+    }
+}
+
 impl<C: Detach> Slot<C> {
     pub fn new(name: &'static str) -> Self {
         Slot { name, entries: Vec::new() }

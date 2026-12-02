@@ -45,3 +45,35 @@ async fn the_docs_page_shows_the_document() {
     })
     .await;
 }
+
+/// Responses fit the document, the parts written by hand included: the `display_name` the
+/// view's map adds, the admin middleware's 401, the documented health route.
+#[tokio::test]
+async fn responses_fit_the_document() {
+    each_backend(|env| async move {
+        let doc = env.client.get("/openapi.json").await.body;
+        let created = env
+            .client
+            .post("/api/v1/users", rex::serde_json::json!({ "name": "Ada", "email": "ada@example.com" }))
+            .await;
+        let calls = [
+            ("POST", "/api/v1/users", created),
+            ("GET", "/api/v1/users", env.client.get("/api/v1/users").await),
+            ("DELETE", "/api/v1/users/{id}", env.client.delete("/api/v1/users/1").await),
+            ("GET", "/health", env.client.get("/health").await),
+        ];
+        let statuses: Vec<u16> = calls.iter().map(|(_, _, r)| r.status).collect();
+        assert_eq!(statuses, [201, 200, 401, 200], "[{}]", env.backend);
+        for (method, template, r) in &calls {
+            let schema = openapi_check::response_schema(&doc, method, template, r.status)
+                .unwrap_or_else(|| panic!("[{}] {method} {template}: {} is not documented", env.backend, r.status));
+            let misfits = openapi_check::misfits(&doc, schema, &r.body);
+            assert!(misfits.is_empty(), "[{}] {method} {template}: {misfits:?} {}", env.backend, r.text);
+        }
+        let list = openapi_check::response_schema(&doc, "GET", "/api/v1/users", 200).cloned().unwrap_or_default();
+        let row = &list["properties"]["data"]["items"]["$ref"];
+        let name = row.as_str().unwrap_or("").trim_start_matches("#/components/schemas/");
+        assert_eq!(doc["components"]["schemas"][name]["properties"]["display_name"]["type"], "string");
+    })
+    .await;
+}

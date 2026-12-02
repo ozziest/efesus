@@ -10,7 +10,7 @@ use crate::include::Include;
 use crate::schema::{Column, RelationKind, Table};
 use crate::view::{Presenter, RecordMap, View};
 
-pub(crate) struct Shape<'a> {
+pub(crate) struct RowShape<'a> {
     pub table: &'static Table,
     pub view: Option<&'a View>,
     pub version_maps: &'a [RecordMap],
@@ -21,9 +21,14 @@ pub(crate) struct Shape<'a> {
     pub includes: &'a [Include],
 }
 
-impl<'a> Shape<'a> {
+impl<'a> RowShape<'a> {
+    /// A row as `view` shows it, outside an endpoint (custom route documents).
+    pub(crate) fn view(view: &'a View) -> Self {
+        RowShape { table: view.table, view: Some(view), version_maps: &[], picked: false, hooks: false, includes: &[] }
+    }
+
     pub(crate) fn of(table: &'static Table, presenter: &'a Presenter) -> Self {
-        Shape {
+        RowShape {
             table,
             view: presenter.view.as_ref(),
             version_maps: &presenter.version_maps,
@@ -35,7 +40,7 @@ impl<'a> Shape<'a> {
 }
 
 /// Registers the row (and its includes) and returns its `$ref`.
-pub(crate) fn row(components: &mut Components, shape: &Shape<'_>) -> Value {
+pub(crate) fn row(components: &mut Components, shape: &RowShape<'_>) -> Value {
     let hidden: &[Column] = shape.view.map(|v| v.hidden.as_slice()).unwrap_or(&[]);
     let maps: Vec<&RecordMap> = shape.view.into_iter().flat_map(|v| v.maps.iter()).chain(shape.version_maps).collect();
     let columns: Vec<&Column> = shape.table.columns.iter().filter(|c| !hidden.contains(c)).collect();
@@ -46,8 +51,15 @@ pub(crate) fn row(components: &mut Components, shape: &Shape<'_>) -> Value {
     for column in &columns {
         properties.insert(column.name.to_string(), schema::output(column));
     }
+    // Fields a map adds, as `View::document_field` says.
+    for field in shape.view.into_iter().flat_map(|v| v.documented.iter()) {
+        let column = Column { table: shape.table.name, name: field.name, ty: field.ty, nullable: field.nullable };
+        let mut value = schema::output(&column);
+        value["description"] = Value::from("Added by a view map.");
+        properties.insert(field.name.to_string(), value);
+    }
     for include in shape.includes {
-        let child = Shape {
+        let child = RowShape {
             table: include.view.table,
             view: Some(include.presenter.view.as_ref().unwrap_or(&include.view)),
             version_maps: &include.presenter.version_maps,
@@ -76,7 +88,7 @@ pub(crate) fn row(components: &mut Components, shape: &Shape<'_>) -> Value {
 }
 
 /// `users.without_email.add_display_name.with_posts.partial`
-fn name(shape: &Shape<'_>, hidden: &[Column], maps: &[&RecordMap], partial: bool) -> String {
+fn name(shape: &RowShape<'_>, hidden: &[Column], maps: &[&RecordMap], partial: bool) -> String {
     let mut name = shape.table.name.to_string();
     if !hidden.is_empty() {
         name.push_str(".without_");

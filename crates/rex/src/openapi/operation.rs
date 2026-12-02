@@ -4,11 +4,13 @@
 
 use serde_json::{Value, json};
 
+use super::custom;
+use super::middleware;
 use super::params;
 use super::reads;
 use super::registry::Components;
 use super::responses::Errors;
-use super::row::{self, Shape};
+use super::row::{self, RowShape};
 use super::writes;
 use crate::app::Route;
 use crate::context::EndpointInfo;
@@ -67,11 +69,22 @@ pub(crate) fn operation<S: 'static>(
     {
         list.push(language);
     }
-    let Some(info) = &route.info else { return custom(value, route) };
-    if matches!(route.endpoint, EndpointDef::Custom(_)) {
-        return custom(value, route);
-    }
+    let mut value = match (&route.endpoint, &route.info) {
+        (EndpointDef::Custom(custom), _) => custom::operation(value, components, errors, custom),
+        (_, Some(info)) => built_in(value, components, errors, route, info),
+        (_, None) => value,
+    };
+    middleware::apply(&mut value, &route.middleware.documentation(), errors);
+    value
+}
 
+fn built_in<S: 'static>(
+    value: Value,
+    components: &mut Components,
+    errors: &Errors,
+    route: &Route<S>,
+    info: &EndpointInfo,
+) -> Value {
     let name = super::document::operation_id(route);
     let parents = route.endpoint.parents();
     let mut op = Op { value, name, info, parents, lines: Vec::new() };
@@ -101,23 +114,15 @@ pub(crate) fn operation<S: 'static>(
     value
 }
 
-fn custom<S: 'static>(mut value: Value, route: &Route<S>) -> Value {
-    if let EndpointDef::Custom(custom) = &route.endpoint {
-        value["summary"] = json!(format!("Custom endpoint ({})", custom.handler_name()));
-    }
-    value["responses"]["default"] = json!({ "description": "Defined by the handler." });
-    value
-}
-
 /// The `$ref` of the rows the endpoint returns.
 fn row_of<S: 'static>(components: &mut Components, route: &Route<S>, info: &EndpointInfo) -> Value {
     let presenter = route.endpoint.presenter().cloned().unwrap_or_default();
     let includes = route.endpoint.query_rules().map(|r| r.includes.as_slice()).unwrap_or(&[]);
-    let shape = Shape {
+    let shape = RowShape {
         picked: presenter.fields_of.is_some(),
         hooks: route.endpoint.hooks_reshape_rows(),
         includes,
-        ..Shape::of(info.table, &presenter)
+        ..RowShape::of(info.table, &presenter)
     };
     row::row(components, &shape)
 }

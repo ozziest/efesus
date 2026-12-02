@@ -26,5 +26,5 @@ pub fn crud(path: &'static str, table: &'static Table, form: Form) -> Resource {
         .add(show())
         .add(update().form(form.clone()))
         .add(patch().form(form))
-        .add(delete().middleware(middlewares::require_admin))
+        .add(delete().middleware(middlewares::admin()))
 }

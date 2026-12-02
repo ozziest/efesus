@@ -6,6 +6,7 @@
 
 pub use crate::app::{App, AppConfig, Resource, Version};
 pub use crate::db::{Database, Db};
+pub use crate::documentation::{DocumentedMiddleware, RouteDocument, SecurityScheme, Shape};
 pub use crate::endpoints::{Endpoint, delete, force_delete, insert, list_all, paginate, patch, show, update};
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
@@ -17,6 +18,6 @@ pub use crate::query::{Filters, Op, Ops, Order, PerPage, SelectQuery, asc, desc}
 pub use crate::record::Record;
 pub use crate::route;
 pub use crate::rules::Rules;
-pub use crate::schema::{Column, Table};
+pub use crate::schema::{Column, ColumnType, Table};
 pub use crate::view::View;
 pub use serde_json::{Value, json};

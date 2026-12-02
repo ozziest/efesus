@@ -9,6 +9,7 @@ mod checks;
 mod cli;
 mod config;
 mod conflicts;
+mod doc_checks;
 mod explain;
 mod layers;
 mod resource;

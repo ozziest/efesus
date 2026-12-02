@@ -39,6 +39,6 @@ pub fn resource() -> Resource {
                 .before_query_hook(hooks::posts::only_published_item),
         )
         .add(update().form(forms::post_update()).touch(UPDATED_AT))
-        .add(delete().middleware(middlewares::require_admin))
-        .add(force_delete().middleware(middlewares::require_admin)) // DELETE /posts/{id}/force
+        .add(delete().middleware(middlewares::admin()))
+        .add(force_delete().middleware(middlewares::admin())) // DELETE /posts/{id}/force
 }

@@ -15,7 +15,6 @@ pub mod schema;
 pub mod v1;
 pub mod views;
 
-use rex::route;
 use rex::{AppConfig, BuildErrors, BuiltApp, Database};
 
 use app::{App, AppState};
@@ -24,7 +23,7 @@ use app::{App, AppState};
 pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltApp<AppState>, BuildErrors> {
     App::new(config, db, state)
         .version(v1::version())
-        .route(route::get("/health").handler(health::check)) // outside every version: /health
+        .route(health::route()) // outside every version: /health
         .openapi("/openapi.json") // generated from the builders; off unless asked
         .openapi_base(rex::serde_json::json!({ "info": { "title": "Golden blog API", "version": "0.1.0" } }))
         .docs_ui("/docs") // Scalar API reference for /openapi.json
