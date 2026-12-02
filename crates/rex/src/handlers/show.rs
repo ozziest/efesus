@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, check_parents, find, item_query, parents_steps, parse_id, present, slot_steps,
-    step, view_steps,
+    Deleted, Outcome, Step, base_detail, check_parents, find, include_steps, item_query, load_includes, parents_steps,
+    parse_id, present, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, RequestCtx, ShowQuery};
 use crate::endpoints::Show;
@@ -17,6 +17,7 @@ use crate::query;
 /// 2. `query.base`    WHERE pk = {id} [AND parent link] [AND deleted_at IS NULL (unless trashed)] (id checked → 400)
 /// 3. ▸ before_query  ctx: ShowQuery (`ctx.conditions` can still change)
 /// 4. `query.find`    + (q); → 404 "The item is not found on <table>."
+///    `include.load`  [.include] one IN (..) query per relation in `?with=`
 /// 5. ▸ after_query   ctx: ShowResult
 /// 6. `view`          [.view | Resource::view | Version::map_records | fields]
 /// 7. respond 200 with the item
@@ -37,7 +38,8 @@ pub async fn show<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Show<S>) -
     step("query.find");
     let mut query = ctx.query.clone();
     query::apply_filter(&mut query, &ctx.conditions);
-    let item = find(&ctx.db, &query).await?;
+    let mut item = find(&ctx.db, &query).await?;
+    load_includes(&ctx.db, &ctx.req, &cfg.query, &ctx.conditions.with, std::slice::from_mut(&mut item)).await?;
 
     let ctx = cfg.after_query.run(ctx.into_result(item)).await?;
 
@@ -57,6 +59,7 @@ pub fn describe_show<S: Send + Sync + 'static>(cfg: &Show<S>, info: &EndpointInf
     let filter = query::describe_apply(&cfg.query, false);
     let find = if filter.is_empty() { "LIMIT 1 → 404".to_string() } else { format!("{filter} · LIMIT 1 → 404") };
     steps.push(Step::new("query.find", find));
+    steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
     steps.extend(view_steps(&cfg.common.presenter));
     steps

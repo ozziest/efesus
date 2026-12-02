@@ -38,8 +38,9 @@ pub mod comments {
 pub mod relations {
     use rex::schema::Relation;
 
-    use super::{posts, users};
+    use super::{comments, posts, users};
 
+    pub const POST_COMMENTS: Relation = Relation::has_many("comments", posts::ID, comments::POST_ID);
     pub const POST_AUTHOR: Relation = Relation::has_one("author", posts::USER_ID, users::ID);
     pub const USER_POSTS: Relation = Relation::has_many("posts", users::ID, posts::USER_ID);
 }

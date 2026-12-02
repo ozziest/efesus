@@ -9,7 +9,8 @@ use super::version::Version;
 use crate::context::EndpointInfo;
 use crate::db::Database;
 use crate::error::{BuildError, BuildErrors};
-use crate::view::Presenter;
+use crate::include::Include;
+use crate::view::{Presenter, RecordMap};
 
 /// The application. `S` is your `AppState` (use `()` if you have none).
 ///
@@ -80,6 +81,14 @@ impl<S: Send + Sync + 'static> App<S> {
                         resource.table,
                         presenter.view.as_ref(),
                     ));
+                    if let Some(rules) = endpoint.query_rules_mut() {
+                        errors.extend(checks::includes(
+                            &format!("{at} · {}", kind.as_str()),
+                            resource.table,
+                            &rules.includes,
+                        ));
+                        prepare_includes(&mut rules.includes, &presenter.version_maps);
+                    }
                     endpoint.set_presenter(presenter);
                     let endpoint_at = format!("{at} · {}", kind.as_str());
                     errors.extend(checks::endpoint(&endpoint_at, resource.table, &endpoint));
@@ -127,5 +136,18 @@ impl<S: Send + Sync + 'static> App<S> {
         }
         let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config };
         Ok(BuiltApp::new(routes, runtime))
+    }
+}
+
+/// Each include's output step: its view, the version maps, and field picking when it opened
+/// `{..}` fields. Recursive.
+fn prepare_includes(includes: &mut [Include], version_maps: &[RecordMap]) {
+    for include in includes {
+        include.presenter = Presenter {
+            view: Some(include.view.clone()),
+            version_maps: version_maps.to_vec(),
+            fields_of: include.fields.is_some().then_some(include.view.table),
+        };
+        prepare_includes(&mut include.children, version_maps);
     }
 }

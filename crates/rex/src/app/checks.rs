@@ -4,6 +4,7 @@ use crate::context::EndpointKind;
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
+use crate::include::Include;
 use crate::parents::Parent;
 use crate::query::{FieldsRule, Op, QueryRules};
 use crate::schema::{Column, ColumnType, Relation, RelationKind, Table};
@@ -398,4 +399,61 @@ fn filter_ops(at: &str, name: &str, column: Column, ops: &[Op], postgres: bool, 
             ));
         }
     }
+}
+
+/// Includes of one level: each relation starts at `parent`, its view is of the related table,
+/// its columns belong there, and no name is used twice. Recurses into children.
+pub(crate) fn includes(at: &str, parent: &Table, includes: &[Include]) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
+    for include in includes {
+        let relation = include.relation;
+        let here = format!("{at} · include {}", relation.name);
+        if names.contains(&relation.name) {
+            errors.push(BuildError::new(
+                "REX-E020",
+                &here,
+                format!("include: `{}` is included twice at the same level.", relation.name),
+                "remove one of the .include(..) calls.",
+            ));
+        }
+        names.push(relation.name);
+        if relation.local.table != parent.name {
+            errors.push(BuildError::new(
+                "REX-E020",
+                &here,
+                format!(
+                    "include: relation `{}` ({}) does not start at {}.",
+                    relation.name,
+                    relation.describe(),
+                    parent.name
+                ),
+                format!("use a relation whose first column is a {} column.", parent.name),
+            ));
+            continue;
+        }
+        let table = include.view.table;
+        if table.name != relation.remote.table {
+            errors.push(BuildError::new(
+                "REX-E021",
+                &here,
+                format!(
+                    "include: the view is for {}, but `{}` points at {}.",
+                    table.name, relation.name, relation.remote.table
+                ),
+                format!("use a View::new(&{}::TABLE) view.", relation.remote.table),
+            ));
+            continue;
+        }
+        errors.extend(view(&here, table, Some(&include.view)));
+        for column in include.fields.iter().flatten() {
+            belongs(&here, table, "include.fields", *column, &mut errors);
+        }
+        for (column, _) in &include.order {
+            belongs(&here, table, "include.order_by", *column, &mut errors);
+        }
+        errors.extend(soft_delete_column(&here, table, include.soft_delete));
+        errors.extend(self::includes(at, table, &include.children));
+    }
+    errors
 }

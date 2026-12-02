@@ -121,3 +121,18 @@ async fn readers_can_sort_filter_and_pick_fields() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_post_can_bring_its_author() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        let body = json!({ "user_id": ada, "title": "Hello", "body": "...", "published": true });
+        let post = env.client.post("/api/v1/posts", body).await.body["id"].clone();
+
+        let r = env.client.get(&format!("/api/v1/posts/{post}?with=author")).await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["author"]["display_name"], "Author", "the include uses the author's view");
+        assert_eq!(r.body["author"].get("email"), None, "[{}] the view hides the email", env.backend);
+    })
+    .await;
+}

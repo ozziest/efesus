@@ -7,7 +7,7 @@ use crate::app::Resource;
 use crate::relations::POST_AUTHOR;
 use crate::schema::posts::{self, CREATED_AT, DELETED_AT, UPDATED_AT};
 use crate::schema::users;
-use crate::{forms, middlewares, presets};
+use crate::{forms, middlewares, presets, views};
 
 pub fn resource() -> Resource {
     Resource::new("posts", &posts::TABLE)
@@ -33,7 +33,11 @@ pub fn resource() -> Resource {
                 )
                 .before_query_hook(hooks::posts::only_published),
         )
-        .add(show().before_query_hook(hooks::posts::only_published_item))
+        .add(
+            show()
+                .include(Include::new(POST_AUTHOR, views::public_user())) // ?with=author (no email)
+                .before_query_hook(hooks::posts::only_published_item),
+        )
         .add(update().form(forms::post_update()).touch(UPDATED_AT))
         .add(delete().middleware(middlewares::require_admin))
         .add(force_delete().middleware(middlewares::require_admin)) // DELETE /posts/{id}/force

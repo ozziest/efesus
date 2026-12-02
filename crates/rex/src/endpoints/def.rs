@@ -71,6 +71,16 @@ impl<S> EndpointDef<S> {
         }
     }
 
+    /// Mutable query rules (to resolve include presenters at build time).
+    pub(crate) fn query_rules_mut(&mut self) -> Option<&mut crate::query::QueryRules> {
+        match self {
+            EndpointDef::Paginate(e) => Some(&mut e.query),
+            EndpointDef::ListAll(e) => Some(&mut e.query),
+            EndpointDef::Show(e) => Some(&mut e.query),
+            _ => None,
+        }
+    }
+
     /// `.view(..)` of an endpoint that returns rows.
     pub(crate) fn view(&self) -> Option<&crate::view::View> {
         match self {

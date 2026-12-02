@@ -1,4 +1,5 @@
 use super::{Filters, Order};
+use crate::include::Include;
 use crate::schema::Column;
 
 /// Which `fields` a client may pick.
@@ -22,6 +23,7 @@ pub struct QueryRules {
     pub(crate) default_sort: Vec<(Column, Order)>,
     pub(crate) filters: Option<Filters>,
     pub(crate) with_trashed: bool,
+    pub(crate) includes: Vec<Include>,
 }
 
 impl QueryRules {
@@ -64,6 +66,9 @@ impl QueryRules {
         }
         if self.with_trashed {
             parts.push("trashed".to_string());
+        }
+        if !self.includes.is_empty() {
+            parts.push(format!("with: {}", self.includes.iter().map(Include::name).collect::<Vec<_>>().join(", ")));
         }
         parts
     }

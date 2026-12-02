@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, base_query, check_parents, parents_steps, present_all, slot_steps, step,
-    view_steps,
+    Deleted, Outcome, Step, base_detail, base_query, check_parents, include_steps, load_includes, parents_steps,
+    present_all, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::Paginate;
@@ -17,6 +17,7 @@ use crate::query::{self, Page, PageRequest};
 /// 2. `query.base`      FROM table [WHERE parent link AND deleted_at IS NULL (unless trashed)]
 /// 3. ▸ before_query    ctx: ListQuery (`ctx.conditions` can still change)
 /// 4. `query.paginate`  + (q) + ORDER BY sort, pk; COUNT(*) + LIMIT/OFFSET
+///    `include.load`    [.include] one IN (..) query per relation in `?with=`
 /// 5. ▸ after_query     ctx: PageResult
 /// 6. `view`            [.view | Resource::view | Version::map_records | fields]
 /// 7. respond 200 `{ data, pagination }`
@@ -50,7 +51,8 @@ pub async fn paginate<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &Pagina
     let total = ctx.db.count(&query).await?;
     let offset = page.offset()?;
     query.limit(page.per_page).offset(offset);
-    let data = ctx.db.all(&query).await?;
+    let mut data = ctx.db.all(&query).await?;
+    load_includes(&ctx.db, &ctx.req, &cfg.query, &ctx.conditions.with, &mut data).await?;
     let result = Page { data, total, per_page: page.per_page, current_page: page.page, offset };
 
     let ctx = cfg.after_query.run(ctx.into_result(result)).await?;
@@ -79,6 +81,7 @@ pub fn describe_paginate<S: Send + Sync + 'static>(cfg: &Paginate<S>, info: &End
     steps.extend(slot_steps(&cfg.before_query));
     let apply = query::describe_apply(&cfg.query, true);
     steps.push(Step::new("query.paginate", format!("{apply} · COUNT(*) + LIMIT/OFFSET")));
+    steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
     steps.extend(view_steps(&cfg.common.presenter));
     steps

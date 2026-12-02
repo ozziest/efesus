@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
 use super::shared::{
-    Deleted, Outcome, Step, base_detail, base_query, check_parents, parents_steps, present_all, slot_steps, step,
-    view_steps,
+    Deleted, Outcome, Step, base_detail, base_query, check_parents, include_steps, load_includes, parents_steps,
+    present_all, slot_steps, step, view_steps,
 };
 use crate::context::{EndpointInfo, ListQuery, RequestCtx};
 use crate::endpoints::ListAll;
@@ -18,6 +18,7 @@ use crate::record::Record;
 /// 2. `query.base`      FROM table [WHERE parent link AND deleted_at IS NULL (unless trashed)]
 /// 3. ▸ before_query    ctx: ListQuery (`page: None`; `ctx.conditions` can still change)
 /// 4. `query.all`       + (q) + ORDER BY sort, pk; every matching row, no LIMIT
+///    `include.load`    [.include] one IN (..) query per relation in `?with=`
 /// 5. ▸ after_query     ctx: AllResult
 /// 6. `view`            [.view | Resource::view | Version::map_records | fields]
 /// 7. respond 200 with an array
@@ -39,7 +40,8 @@ pub async fn list_all<S: Send + Sync + 'static>(ctx: RequestCtx<S>, cfg: &ListAl
     step("query.all");
     let mut query = ctx.query.clone();
     query::apply(&mut query, &ctx.conditions)?;
-    let rows = ctx.db.all(&query).await?;
+    let mut rows = ctx.db.all(&query).await?;
+    load_includes(&ctx.db, &ctx.req, &cfg.query, &ctx.conditions.with, &mut rows).await?;
 
     let ctx = cfg.after_query.run(ctx.into_all(rows)).await?;
 
@@ -62,6 +64,7 @@ pub fn describe_list_all<S: Send + Sync + 'static>(cfg: &ListAll<S>, info: &Endp
     steps.extend(slot_steps(&cfg.before_query));
     let apply = query::describe_apply(&cfg.query, true);
     steps.push(Step::new("query.all", format!("{apply} · no LIMIT")));
+    steps.extend(include_steps(&cfg.query));
     steps.extend(slot_steps(&cfg.after_query));
     steps.extend(view_steps(&cfg.common.presenter));
     steps

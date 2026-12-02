@@ -196,3 +196,27 @@ pub(crate) fn present_all(
 pub(crate) fn view_steps(presenter: &Presenter) -> Vec<Step> {
     if presenter.is_empty() { Vec::new() } else { vec![Step::new("view", presenter.describe())] }
 }
+
+/// Step `include.load` (only on endpoints with `.include(..)`; loads what `?with=` asked for).
+pub(crate) async fn load_includes(
+    db: &Db,
+    req: &Request,
+    rules: &crate::query::QueryRules,
+    with: &[crate::include::WithRequest],
+    rows: &mut [Record],
+) -> Result<(), Halt> {
+    if rules.includes.is_empty() {
+        return Ok(());
+    }
+    step("include.load");
+    crate::include::load(db, req, &rules.includes, with, rows).await
+}
+
+/// `--explain` line of `load_includes`.
+pub(crate) fn include_steps(rules: &crate::query::QueryRules) -> Vec<Step> {
+    if rules.includes.is_empty() {
+        return Vec::new();
+    }
+    let detail = rules.includes.iter().map(crate::include::Include::describe).collect::<Vec<_>>().join(" · ");
+    vec![Step::new("include.load", format!("one IN (..) query per requested relation: {detail}"))]
+}

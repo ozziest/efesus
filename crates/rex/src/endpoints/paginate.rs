@@ -1,6 +1,7 @@
 use super::{Endpoint, EndpointCommon};
 use crate::context::{ListQuery, PageResult};
 use crate::hooks::{Event, Hook, Slot};
+use crate::include::Include;
 use crate::query::PerPage;
 use crate::query::{FieldsRule, Filters, Order, QueryRules};
 use crate::schema::Column;
@@ -29,6 +30,12 @@ pub fn paginate<S: Send + Sync + 'static>() -> Paginate<S> {
 }
 
 impl<S: Send + Sync + 'static> Paginate<S> {
+    /// Opens `?with=<relation name>` for this related table (appends).
+    pub fn include(mut self, include: Include) -> Self {
+        self.query.includes.push(include);
+        self
+    }
+
     /// `?fields=id,name` may pick from these columns (appends). The response then has only the
     /// picked columns; hooks and view maps still see whole rows.
     pub fn fields(mut self, columns: impl IntoIterator<Item = Column>) -> Self {

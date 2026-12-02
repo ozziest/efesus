@@ -228,6 +228,7 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.sort_by([..])` (appends) / `.default_sort([desc(c)])` | | ✔ | ✔ | | | | | |
 | `.filter(Filters)` (replaces) | | ✔ | ✔ | ✔ | | | | |
 | `.with_trashed()` (needs `soft_delete`) | | ✔ | ✔ | ✔ | | | | |
+| `.include(Include)` (appends) | | ✔ | ✔ | ✔ | | | | |
 | `.before_insert_hook/_event`, `.after_insert_hook/_event` | ✔ | | | | | | | |
 | `.before_query_hook/_event`, `.after_query_hook/_event` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.before_update_hook/_event`, `.after_update_hook/_event` | | | | | ✔ | | | |
@@ -263,9 +264,9 @@ them:
 
 ```
 insert:   [parents.check] → form.fillable → form.validate → [form.bind_parent] → [form.references] → [form.timestamps] → ▸before_insert → action.insert → ▸after_insert → 201
-paginate: query.parse → query.base → ▸before_query → query.paginate (q, sort, pk; COUNT + LIMIT) → ▸after_query → [view] → 200
-list_all: query.parse → query.base → ▸before_query → query.all (q, sort, pk) → ▸after_query → [view] → 200
-show:     query.parse → query.base → ▸before_query → query.find (q; 404) → ▸after_query → [view] → 200
+paginate: query.parse → query.base → ▸before_query → query.paginate (q, sort, pk; COUNT + LIMIT) → [include.load] → ▸after_query → [view] → 200
+list_all: query.parse → query.base → ▸before_query → query.all (q, sort, pk) → [include.load] → ▸after_query → [view] → 200
+show:     query.parse → query.base → ▸before_query → query.find (q; 404) → [include.load] → ▸after_query → [view] → 200
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
           → [form.references] → [form.touch] → ▸before_update → action.update → ▸after_update → 200
 patch:    same as update, with ▸before_patch / ▸after_patch; form.validate runs the rules on item + form
@@ -439,7 +440,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 |---|---|---|---|
 | insert | before_insert | `BeforeInsert` | `form: Record` |
 | insert | after_insert | `AfterInsert` | `form`, `item: Record` |
-| paginate, list_all | before_query | `ListQuery` | `query: SelectQuery`, `page: Option<PageRequest>` (`None` on list_all), `conditions` |
+| paginate, list_all | before_query | `ListQuery` | `query: SelectQuery`, `page: Option<PageRequest>` (`None` on list_all), `conditions` (`fields`, `sort`, `filter`, `with`, `trashed()`) |
 | paginate | after_query | `PageResult` | `conditions`, `result: Page` |
 | list_all | after_query | `AllResult` | `conditions`, `result: Vec<Record>` |
 | show | before_query | `ShowQuery` | `query`, `conditions` |
@@ -698,6 +699,33 @@ paginate()
   `Invalid filter value for age: The age must be an integer.`, `Ambiguous filter: ..`,
   `Sorting by `email` is not allowed. Allowed: name, age`, `The field `email` cannot be selected on this endpoint.`
 
+## 9.2 Related rows: `.include(..)` and `?with=`
+
+```rust
+show()
+    .include(Include::new(POST_AUTHOR, views::public_user())     // ?with=author   (a View is required)
+        .fields([users::ID, users::NAME])                        // ?with=author{name}
+        .include(Include::new(USER_ROLE, View::raw(&roles::TABLE))))   // ?with=author{name,role}
+paginate()
+    .include(Include::new(POST_COMMENTS, View::raw(&comments::TABLE))
+        .soft_delete(comments::DELETED_AT)                       // deleted related rows never come
+        .order_by([desc(comments::ID)]))                         // has_many order (pk is added last)
+```
+
+- Client syntax: `?with=author`, `?with=author{name,role{title}}`, `?with=author,comments{id|body}`.
+  Inside `{..}` a name is a nested include or a column allowed by `.fields(..)`.
+- Result: under the relation's name. has_one gives an object or `null`; has_many gives an array
+  (possibly empty).
+- Loading: one `WHERE key IN (..)` query per requested relation and level (no N+1), after the
+  main query and before `after_query`. `after_query` hooks see the included rows.
+- Each included row goes through its include's view (hidden columns, maps) and the version maps.
+- Errors (400): `Undefined relation: x`, `It is not a field or a relation: author.x`,
+  `The field `x` cannot be selected in `author`.`, `Unacceptable with: ..`.
+- A relation that does not start at the parent table, or one included twice, is `REX-E020`. A view
+  of another table is `REX-E021`.
+- Includes have no hooks. Use `.order_by(..)` and `.soft_delete(..)`, or load the data in an
+  `after_query` hook yourself.
+
 ## 10. Errors at a glance
 
 | Situation | Response |
@@ -725,12 +753,12 @@ paginate()
 | REX-E013 | `force_delete` or `with_trashed` on a resource without `soft_delete` |
 | REX-E014 | `ILike`/`NotILike` outside PostgreSQL |
 | REX-E015 | ordering comparison on a NUMERIC column on SQLite |
-| REX-E020 | a related filter's relation does not start at the resource table, or is named like it |
+| REX-E020 | a related filter's or include's relation does not start at its table (or is named like it / included twice) |
 | REX-E016 | timestamps/touch column is not a Timestamp |
 | REX-E017 | soft_delete column (resource or parent) is not a nullable Timestamp |
 | REX-E018 | `Parent` without `param` or `link`, a bad segment or param, or a param used twice |
 | REX-E019 | nested resource: the parent link column is fillable or has rules |
-| REX-E021 | the view is for another table |
+| REX-E021 | the view (resource, endpoint or include) is for another table |
 | REX-E022 | related filter on a has_many relation |
 | REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
@@ -767,11 +795,9 @@ client.send_form(Method::POST, "/api/v1/users", "name=Ada&age=36").await;   // u
 
 These are planned but not built:
 
-- **Query language:** `include`/`with` (related rows in the response).
 - **Endpoints:** `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Relations:** only `check_references` uses them; include (`with`) and related filters do not
-  exist yet.
+- **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
   `App::layer`, `rex new` and `rex relations suggest`.

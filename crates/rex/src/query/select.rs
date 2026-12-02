@@ -91,6 +91,14 @@ impl SelectQuery {
         self
     }
 
+    /// `AND column IN (..)` with already typed values (include loading).
+    pub(crate) fn where_in(&mut self, column: Column, values: Vec<crate::value::SqlValue>) -> Result<&mut Self, Halt> {
+        self.check(column, "where_in")?;
+        let text = format!("{} IN ({} values)", column.qualified(), values.len());
+        self.add(Expr::col((column.table, column.name)).is_in(values), text);
+        Ok(self)
+    }
+
     /// True when the query already orders by `column`.
     pub fn is_ordered_by(&self, column: Column) -> bool {
         self.order.iter().any(|(c, _)| *c == column)

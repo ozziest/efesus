@@ -5,6 +5,7 @@ use super::rules::{FieldsRule, QueryRules};
 use super::{Filter, Order, SelectQuery, parse_filter};
 use crate::error::{ApiError, Halt};
 use crate::http::Request;
+use crate::include::{WithRequest, parse_with};
 use crate::schema::{Column, Table};
 
 /// What the client asked for, after the checks. `before_query` hooks may change `fields`,
@@ -19,6 +20,9 @@ pub struct Conditions {
     /// `?q=`, already checked against `.filter(..)`. Added to the query as one group in
     /// parentheses, so it cannot widen the framework's or a hook's conditions.
     pub filter: Option<Filter>,
+    /// `?with=`: the related rows to load, resolved to the endpoint's includes. A hook may drop
+    /// some; it cannot add undeclared ones (loading checks the name).
+    pub with: Vec<WithRequest>,
     trashed: bool,
 }
 
@@ -91,6 +95,7 @@ pub(crate) fn parse(req: &Request, rules: &QueryRules, table: &Table, pages: boo
             "sort" => !rules.sort_by.is_empty(),
             "q" => rules.filters.is_some(),
             "trashed" => rules.with_trashed,
+            "with" => !rules.includes.is_empty(),
             "page" | "per_page" => pages,
             _ => true,
         };
@@ -109,6 +114,9 @@ pub(crate) fn parse(req: &Request, rules: &QueryRules, table: &Table, pages: boo
     };
     if let (Some(raw), Some(filters)) = (req.query_param("q"), &rules.filters) {
         conditions.filter = Some(parse_filter(raw, table, filters)?);
+    }
+    if let Some(raw) = req.query_param("with").filter(|r| !r.trim().is_empty()) {
+        conditions.with = parse_with(raw, &rules.includes)?;
     }
     conditions.trashed = rules.with_trashed && req.query_param("trashed").is_some_and(truthy);
     Ok(conditions)
