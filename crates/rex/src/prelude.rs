@@ -9,7 +9,7 @@ pub use crate::db::{Database, Db};
 pub use crate::endpoints::{Endpoint, delete, force_delete, insert, list_all, paginate, patch, show, update};
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
-pub use crate::http::{Request, Response, StatusCode};
+pub use crate::http::{Request, Response, StatusCode, UploadedFile};
 pub use crate::i18n::Messages;
 pub use crate::include::Include;
 pub use crate::parents::Parent;

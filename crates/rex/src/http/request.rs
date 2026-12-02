@@ -18,6 +18,7 @@ pub struct Request {
     body_kind: BodyKind,
     language: &'static str,
     client_ip: Option<std::net::IpAddr>,
+    files: Vec<super::UploadedFile>,
     extensions: Extensions,
 }
 
@@ -29,6 +30,8 @@ pub enum BodyKind {
     Json,
     /// `application/x-www-form-urlencoded`.
     Form,
+    /// `multipart/form-data`: text parts are the body (strings), file parts are `files()`.
+    Multipart,
 }
 
 impl Request {
@@ -44,6 +47,7 @@ impl Request {
             body_kind: BodyKind::Json,
             language: "en",
             client_ip: None,
+            files: Vec::new(),
             extensions: Extensions::new(),
         }
     }
@@ -141,6 +145,28 @@ impl Request {
 
     pub fn body_kind(&self) -> BodyKind {
         self.body_kind
+    }
+
+    /// A multipart body: text parts (as a form body) and files.
+    pub fn with_multipart_body(
+        mut self,
+        fields: serde_json::Map<String, Value>,
+        files: Vec<super::UploadedFile>,
+    ) -> Self {
+        self.body = Value::Object(fields);
+        self.body_kind = BodyKind::Multipart;
+        self.files = files;
+        self
+    }
+
+    /// The first uploaded file of form field `name` (multipart bodies only).
+    pub fn file(&self, name: &str) -> Option<&super::UploadedFile> {
+        self.files.iter().find(|f| f.field == name)
+    }
+
+    /// Every uploaded file, in body order.
+    pub fn files(&self) -> &[super::UploadedFile] {
+        &self.files
     }
 
     /// The response language, chosen from `Accept-Language` among the version's

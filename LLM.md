@@ -155,7 +155,8 @@ Use layers for HTTP concerns (CORS, compression, timeouts, request ids). Use Rex
 
 `AppConfig` fields: `prefix` (`"api"`), `host` (`"localhost"`), `port` (`3000`),
 `powered_by_header` (`true`), `request_body_limit` (2 MiB, larger bodies get 413) and
-`steps_header` (`false`; in development it adds `x-rex-steps`).
+`steps_header` (`false`; in development it adds `x-rex-steps`), `upload_max_files` (10) and
+`upload_max_file_size` (10 MiB).
 
 ---
 
@@ -525,8 +526,8 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 These are the common fields:
 
 - `ctx.req`: `param(name)`, `query_param(name)`, `header(name)`, `bearer_token()`, `body()`,
-  `method()`, `path()`, `language()`, `client_ip()`, `extension::<T>()` and
-  `insert_extension(value)`.
+  `method()`, `path()`, `language()`, `client_ip()`, `file(name)`, `files()`, `extension::<T>()`
+  and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
 - `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`,
@@ -707,6 +708,16 @@ pub fn user_update() -> Form { Form::new().fillable([users::NAME, users::AGE]).v
   `is_admin`. With `Form::reject_unknown()` (or `.reject_unknown()` on the endpoint) they are a
   `400 {"errors": {"is_admin": ["The is_admin field is not allowed."]}}` instead. A body that is
   not an object returns 400.
+- File uploads (`multipart/form-data`) work like this:
+  - Text parts are the body, exactly like a form body: fillable, conversion and validation apply.
+  - File parts are `ctx.req.file("avatar")` / `ctx.req.files()` (`UploadedFile { field, file_name,
+    content_type, bytes }`). Handle them in a `before_insert`/`before_update` hook or a custom
+    route, and store them yourself.
+  - `file_name` and `content_type` come from the client: never use the name as a path, and check
+    the content when it matters.
+  - Limits come from `AppConfig`: `upload_max_files` (10; more is a 400) and
+    `upload_max_file_size` (10 MiB per part; larger is a 413). The whole body is still capped by
+    `request_body_limit` (2 MiB), so raise that for large uploads.
 - Bodies: `application/json`, or `application/x-www-form-urlencoded`. Form values are strings;
   Rex converts them by column type before validation (`"36"` → `36` for an integer column;
   `true/1/on`, `false/0/off` for a boolean). A value that does not convert stays a string and
@@ -938,7 +949,6 @@ These are planned but not built:
 
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
-- **Bodies:** multipart (file upload).
 - **Other:** a docs UI (Swagger/Scalar/Redoc), cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
   `rex new` and `rex relations suggest`.
 

@@ -27,7 +27,7 @@ pub fn pick(req: &Request, form: &Form) -> Result<Record, Halt> {
     for column in fillable {
         if let Some(value) = object.get(column.name) {
             let value = match (req.body_kind(), value) {
-                (BodyKind::Form, Value::String(text)) => from_form_text(*column, text),
+                (BodyKind::Form | BodyKind::Multipart, Value::String(text)) => from_form_text(*column, text),
                 _ => value.clone(),
             };
             picked.set(*column, value);

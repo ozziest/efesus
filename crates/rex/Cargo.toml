@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 axum.workspace = true
 chrono.workspace = true
+multer.workspace = true
 regex.workspace = true
 futures.workspace = true
 http-body-util.workspace = true

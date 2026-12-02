@@ -10,6 +10,7 @@ license = "MIT"
 [workspace.dependencies]
 rex = { path = "crates/rex" }
 axum = "0.8.9"
+multer = "3"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 dotenvy = "0.15.7"

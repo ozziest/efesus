@@ -16,6 +16,11 @@ pub struct AppConfig {
     /// Development aid: adds an `x-rex-steps` header (JSON array of the steps that ran).
     /// Keep it off in production.
     pub steps_header: bool,
+    /// `multipart/form-data`: the most files one request may carry (more → 400).
+    pub upload_max_files: usize,
+    /// `multipart/form-data`: the largest single part (file or text) in bytes (larger → 413). The whole body is
+    /// still capped by `request_body_limit`; raise that too for large uploads.
+    pub upload_max_file_size: usize,
 }
 
 impl Default for AppConfig {
@@ -27,6 +32,8 @@ impl Default for AppConfig {
             powered_by_header: true,
             request_body_limit: 2 * 1024 * 1024,
             steps_header: false,
+            upload_max_files: 10,
+            upload_max_file_size: 10 * 1024 * 1024,
         }
     }
 }

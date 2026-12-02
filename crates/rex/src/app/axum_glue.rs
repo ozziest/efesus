@@ -60,7 +60,9 @@ async fn handle<S: Send + Sync + 'static>(
     request: axum::extract::Request,
 ) -> axum::response::Response {
     let config = &runtime.config;
-    let response = match to_request(params, request, config.request_body_limit).await {
+    let limits =
+        crate::http::UploadLimits { max_files: config.upload_max_files, max_file_size: config.upload_max_file_size };
+    let response = match to_request(params, request, config.request_body_limit, &limits).await {
         Ok(req) => {
             let (response, steps) = trace::record(run_route(route, runtime, req)).await;
             if config.steps_header {
@@ -78,25 +80,29 @@ async fn to_request(
     params: Option<Path<HashMap<String, String>>>,
     request: axum::extract::Request,
     body_limit: usize,
+    limits: &crate::http::UploadLimits,
 ) -> Result<Request, ApiError> {
     let (parts, body) = request.into_parts();
     let peer = parts.extensions.get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|c| c.0.ip());
     let bytes = axum::body::to_bytes(body, body_limit)
         .await
         .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "The request body is too large."))?;
-    let is_form = parts
-        .headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("application/x-www-form-urlencoded"));
+    let content_type =
+        parts.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+    let lower = content_type.to_ascii_lowercase();
     let empty = bytes.iter().all(u8::is_ascii_whitespace);
     let req = Request::new(parts.method, parts.uri.path()).with_query(parts.uri.query().unwrap_or(""));
-    let mut req = match (empty, is_form) {
-        (true, _) => req.with_body(serde_json::Value::Null),
-        (false, true) => req.with_form_body(crate::http::form_body(&bytes).map_err(ApiError::bad_request)?),
-        (false, false) => req.with_body(
+    let mut req = if empty {
+        req.with_body(serde_json::Value::Null)
+    } else if lower.starts_with("application/x-www-form-urlencoded") {
+        req.with_form_body(crate::http::form_body(&bytes).map_err(ApiError::bad_request)?)
+    } else if lower.starts_with("multipart/form-data") {
+        let (fields, files) = crate::http::parse_multipart(bytes, &content_type, limits).await?;
+        req.with_multipart_body(fields, files)
+    } else {
+        req.with_body(
             serde_json::from_slice(&bytes).map_err(|_| ApiError::bad_request("The request body is not valid JSON."))?,
-        ),
+        )
     }
     .with_headers(parts.headers);
     if let Some(ip) = peer {
