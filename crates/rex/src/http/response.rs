@@ -13,6 +13,8 @@ pub struct Response {
 pub enum Body {
     Json(Value),
     Text(String),
+    /// `text/html; charset=utf-8` (the docs page).
+    Html(String),
     Empty,
 }
 
@@ -40,6 +42,11 @@ impl Response {
     /// Plain text body.
     pub fn text(status: StatusCode, text: impl Into<String>) -> Self {
         Self { status, headers: Vec::new(), body: Body::Text(text.into()) }
+    }
+
+    /// HTML body.
+    pub fn html(status: StatusCode, html: impl Into<String>) -> Self {
+        Self { status, headers: Vec::new(), body: Body::Html(html.into()) }
     }
 
     /// Adds a header.

@@ -64,6 +64,22 @@ impl<S: Send + Sync + 'static> CustomRoute<S> {
             handler: Arc::new(super::StaticJson { name, body: Arc::new(body) }),
         }
     }
+
+    /// A `GET path` route answering with a fixed HTML page (the docs UI).
+    pub(crate) fn rex_html(
+        path: &'static str,
+        name: &'static str,
+        html: String,
+        headers: Vec<(&'static str, String)>,
+    ) -> Self {
+        CustomRoute {
+            method: Method::GET,
+            path,
+            transaction: false,
+            middleware: Slot::new("middleware"),
+            handler: Arc::new(super::StaticPage { name, html: Arc::new(html), headers: Arc::new(headers) }),
+        }
+    }
 }
 
 impl<S: 'static> CustomRoute<S> {

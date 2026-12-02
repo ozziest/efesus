@@ -32,6 +32,7 @@ pub struct App<S> {
     layers: Vec<LayerFn>,
     openapi: Option<&'static str>,
     openapi_base: Option<serde_json::Value>,
+    docs_ui: Option<&'static str>,
     routes_endpoint: Option<&'static str>,
 }
 
@@ -46,6 +47,7 @@ impl<S: Send + Sync + 'static> App<S> {
             layers: Vec::new(),
             openapi: None,
             openapi_base: None,
+            docs_ui: None,
             routes_endpoint: None,
         }
     }
@@ -89,6 +91,14 @@ impl<S: Send + Sync + 'static> App<S> {
         self
     }
 
+    /// Serves an API reference page (Scalar, from the jsDelivr CDN, pinned with its SRI hash) at
+    /// `path`, e.g. `"/docs"`, for the document of `.openapi(..)` (required: `REX-E031`).
+    /// Off by default. See `rex::docs_ui` for what keeps the page safe.
+    pub fn docs_ui(mut self, path: &'static str) -> Self {
+        self.docs_ui = Some(path);
+        self
+    }
+
     /// Serves `["GET /api/v1/users", ...]` at `path`. Off by default.
     pub fn routes_endpoint(mut self, path: &'static str) -> Self {
         self.routes_endpoint = Some(path);
@@ -124,6 +134,20 @@ impl<S: Send + Sync + 'static> App<S> {
         let openapi = crate::openapi::document(&assembly.routes, self.openapi_base.as_ref());
         if let Some(path) = self.openapi {
             assembly.app_route(CustomRoute::rex_json(path, "rex::openapi", openapi.clone()));
+        }
+        match (self.docs_ui, self.openapi) {
+            (Some(docs), Some(document)) => {
+                let title = openapi["info"]["title"].as_str().unwrap_or("API Reference");
+                let html = crate::docs_ui::page(document, title);
+                assembly.app_route(CustomRoute::rex_html(docs, "rex::docs_ui", html, crate::docs_ui::headers()));
+            }
+            (Some(docs), None) => assembly.errors.push(BuildError::new(
+                "REX-E031",
+                docs,
+                "docs_ui shows the OpenAPI document, but the document is not served.",
+                "add `.openapi(\"/openapi.json\")` to the App.",
+            )),
+            _ => {}
         }
         if let Some(path) = self.routes_endpoint {
             let mut list: Vec<String> = assembly.routes.iter().map(|r| format!("{} {}", r.method, r.path)).collect();

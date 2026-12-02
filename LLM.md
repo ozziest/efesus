@@ -145,6 +145,7 @@ OpenAPI and a route list are generated from the builders when you ask for them (
 App::new(config, db, state)
     .openapi("/openapi.json")                                        // OpenAPI 3.1 JSON
     .openapi_base(json!({ "info": { "title": "My API", "version": "1.0.0" } }))   // Rex adds openapi + paths
+    .docs_ui("/docs")                                                // Scalar API reference page
     .routes_endpoint("/routes")                                      // ["GET /api/v1/users", ...]
 ```
 
@@ -175,7 +176,17 @@ What the document contains:
 The document is generated at build even without `.openapi(path)`: `app.openapi()` returns it
 and `cargo run -- rex openapi` prints it (for client generators, or a CI diff of the API).
 
-There is no docs UI. Serve one yourself from the JSON if you need it.
+`.docs_ui("/docs")` serves an API reference page (Scalar) for that document. It needs
+`.openapi(..)`, otherwise build fails with `REX-E031`. How the page is secured:
+- Scalar is loaded from jsDelivr as one pinned file with its SRI hash; if the CDN serves
+  other bytes, the browser refuses to run them.
+- A strict Content-Security-Policy is sent with the page: only that script and one fixed
+  inline script may run, and the page talks to your server only.
+- Telemetry, the AI agent and the hosted-client button are off.
+- The page is fixed HTML, built once at startup.
+
+To upgrade Scalar, run `scripts/scalar-pin.sh <version>` and copy its output into
+`crates/rex/src/docs_ui.rs`.
 
 Use layers for HTTP concerns (CORS, compression, timeouts, request ids). Use Rex middlewares
 (section 7.7) for anything that needs `ctx.state`, the database or the route.
@@ -983,7 +994,6 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Other:**
-  - a docs UI (Swagger/Scalar/Redoc)
   - cache
   - a shared (Redis) rate limit store
   - raw SQL (`ctx.db.raw(..)`)

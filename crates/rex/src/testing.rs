@@ -32,6 +32,11 @@ pub struct TestResponse {
 }
 
 impl TestResponse {
+    /// A response header as text (`None` when missing or not text).
+    pub fn header(&self, name: &str) -> Option<String> {
+        self.headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_string)
+    }
+
     /// The `x-rex-steps` header (needs `AppConfig { steps_header: true, .. }`).
     pub fn steps(&self) -> Vec<String> {
         self.headers

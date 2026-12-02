@@ -118,6 +118,7 @@ fn to_axum(response: Response) -> axum::response::Response {
     let (content_type, body) = match response.body {
         Body::Json(value) => (Some("application/json"), AxumBody::from(value.to_string())),
         Body::Text(text) => (Some("text/plain; charset=utf-8"), AxumBody::from(text)),
+        Body::Html(html) => (Some("text/html; charset=utf-8"), AxumBody::from(html)),
         Body::Empty => (None, AxumBody::empty()),
     };
     let mut out = axum::response::Response::new(body);

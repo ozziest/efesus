@@ -35,3 +35,13 @@ async fn the_document_is_valid_and_matches_the_snapshot() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_docs_page_shows_the_document() {
+    each_backend(|env| async move {
+        let r = env.client.get("/docs").await;
+        assert_eq!(r.status, 200, "[{}]", env.backend);
+        assert!(r.text.contains("data-openapi=\"/openapi.json\"") && r.text.contains("<title>Golden blog API</title>"));
+    })
+    .await;
+}
