@@ -8,6 +8,7 @@ mod users;
 
 use crate::app::Version;
 
+// docs:start version
 pub fn version() -> Version {
     Version::new("v1")
         .languages(["en", "tr"], "en") // Accept-Language: tr → Turkish validation messages
@@ -16,3 +17,4 @@ pub fn version() -> Version {
         .resource(user_posts::resource())
         .resource(tags::resource())
 }
+// docs:end version

@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% from "partials/logo.html" import mark %}
+{% block title %}{{ site.title }}: REST APIs you can read, review and trust{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/assets/css/home.css">{% endblock %}
+{% block body %}
+<main id="main" class="home">
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"></div>
+  <div class="stars-2" aria-hidden="true"></div>
+  <div class="planet" aria-hidden="true"></div>
+
+  <section class="wrap hero">
+    <a class="pill gborder" href="#status">
+      <span class="pill-tag">EARLY MVP</span>
+      <span>Rust · SQLite · PostgreSQL · OpenAPI 3.1</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+    </a>
+    <h1>REST APIs you can read, <span class="grad">review and trust.</span></h1>
+    <p class="hero-lead">{{ site.title }} turns your database tables into REST endpoints in Rust, and every one of those endpoints is written out in code. No macros, no magic folders, no runtime reflection.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="{{ site.docs_url }}">Get started
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+      </a>
+      <button type="button" class="btn-command glass" data-copy-text="efesus new my-api" aria-label="Copy the command efesus new my-api">
+        <span><span class="prompt">$</span> efesus new my-api</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="window hero-window gborder">
+      <div class="window-bar">
+        <span class="tab-active">src/v1/users.rs</span>
+        <span class="tab">hooks/users.rs</span>
+        <span class="tab">rules.rs</span>
+        <span class="bar-spacer"></span>
+        <span class="bar-count">15 lines → <span class="tk-e">5 endpoints</span></span>
+      </div>
+      <div class="hero-grid">
+        <div class="scroll">
+<pre><span class="tk-m"> 1</span>  <span class="tk-k">pub fn</span> <span class="tk-f">resource</span>() -&gt; <span class="tk-t">Resource</span> {
+<span class="tk-m"> 2</span>      <span class="tk-t">Resource</span>::<span class="tk-f">new</span>(<span class="tk-s">"users"</span>, &amp;<span class="tk-c">users::TABLE</span>)
+<span class="tk-m"> 3</span>          .<span class="tk-f">add</span>(<span class="tk-f">insert</span>()
+<span class="tk-m"> 4</span>              .<span class="tk-f">transaction</span>()
+<span class="tk-m"> 5</span>              .<span class="tk-f">fillable</span>([<span class="tk-c">users::EMAIL</span>, <span class="tk-c">users::NAME</span>, <span class="tk-c">users::AGE</span>])
+<span class="tk-m"> 6</span>              .<span class="tk-f">validate</span>(rules::<span class="tk-f">user</span>())
+<span class="tk-m"> 7</span>              .<span class="tk-f">timestamps</span>(<span class="tk-c">users::CREATED_AT</span>, <span class="tk-c">users::UPDATED_AT</span>)
+<span class="tk-m"> 8</span>              .<span class="tk-f">before_insert_hook</span>(hooks::users::email_must_be_unique)
+<span class="tk-m"> 9</span>              .<span class="tk-f">after_commit_event</span>(hooks::users::send_welcome_email))
+<span class="tk-m">10</span>          .<span class="tk-f">add</span>(<span class="tk-f">paginate</span>().<span class="tk-f">per_page</span>(<span class="tk-t">PerPage</span> { default: <span class="tk-n">10</span>, min: <span class="tk-n">1</span>, max: <span class="tk-n">100</span> }))
+<span class="tk-m">11</span>          .<span class="tk-f">add</span>(<span class="tk-f">show</span>())
+<span class="tk-m">12</span>          .<span class="tk-f">add</span>(<span class="tk-f">update</span>().<span class="tk-f">fillable</span>([<span class="tk-c">users::NAME</span>, <span class="tk-c">users::AGE</span>]).<span class="tk-f">touch</span>(<span class="tk-c">users::UPDATED_AT</span>))
+<span class="tk-m">13</span>          .<span class="tk-f">add</span>(<span class="tk-f">delete</span>())
+<span class="tk-m">14</span>  }</pre>
+        </div>
+        <div class="generates">
+          <div class="mono-label">GENERATES</div>
+          <div class="routes">
+            <div class="route"><span class="method m-post">POST</span><span class="path">/api/v1/users</span><span class="note">transaction · fillable · validate · timestamps · after-commit email</span></div>
+            <div class="route"><span class="method m-get">GET</span><span class="path">/api/v1/users</span><span class="note">paginated · 10 per page, 1–100</span></div>
+            <div class="route"><span class="method m-get">GET</span><span class="path">/api/v1/users/{id}</span></div>
+            <div class="route"><span class="method m-put">PUT</span><span class="path">/api/v1/users/{id}</span><span class="note">fillable · touches updated_at</span></div>
+            <div class="route"><span class="method m-delete">DELETE</span><span class="path">/api/v1/users/{id}</span></div>
+          </div>
+          <p>Every endpoint gets mass-assignment protection, validation and type-checked input. The welcome email goes out only after the row is committed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section split">
+    <div class="section-head">
+      <p class="eyebrow">--explain</p>
+      <h2 class="h2">Ask any route <span class="grad">what it does.</span></h2>
+      <p class="section-lead">This is not hand-written documentation that can go stale. A test checks, on every endpoint type, that the steps it prints are exactly the steps a real request runs.</p>
+    </div>
+    <div class="window gborder glow-cyan">
+      <div class="window-bar"><span>terminal</span><span class="bar-spacer"></span><span>golden</span></div>
+      <div class="scroll">
+<pre><span class="tk-e">$</span> cargo run -- efesus routes --explain <span class="tk-s">"POST /api/v1/users"</span>
+
+<span class="tk-strong">POST /api/v1/users</span>  <span class="tk-m">v1 · users · insert →</span> efesus::handlers::insert
+  <span class="tk-m">table</span>        users (pk: id, bigint)
+  <span class="tk-m">transaction</span>  yes
+  <span class="tk-m">steps</span>
+     <span class="tk-m">1</span>  <span class="tk-k">▸ middleware</span> golden::middlewares::limit_signups
+     <span class="tk-m">2</span>  transaction.open
+     <span class="tk-m">3</span>  form.fillable           <span class="tk-m">email, name, age</span>
+     <span class="tk-m">4</span>  form.validate           <span class="tk-m">name: required, min(2), max(50) · age: integer, between(13, 130) · email: required, email, max(255) · column types</span>
+     <span class="tk-m">5</span>  form.timestamps         <span class="tk-m">created_at, updated_at</span>
+     <span class="tk-m">6</span>  <span class="tk-k">▸ before_insert</span> golden::v1::hooks::users::normalize_email
+     <span class="tk-m">7</span>  <span class="tk-k">▸ before_insert</span> golden::v1::hooks::users::email_must_be_unique
+     <span class="tk-m">8</span>  action.insert           <span class="tk-m">INSERT .. RETURNING *</span>
+     <span class="tk-m">9</span>  transaction.commit
+    <span class="tk-m">10</span>  <span class="tk-e">▸ after_commit event</span> golden::v1::hooks::users::send_welcome_email</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="review">
+    <div class="section-head">
+      <p class="eyebrow">Code review</p>
+      <h2 class="h2">Less code to read. <span class="grad">Faster reviews.</span></h2>
+      <p class="section-lead">AI agents now write code faster than people can review it. {{ site.title }} keeps the diff small and honest: a new endpoint is a few declarative lines, and the reviewer asks the route what it will do instead of tracing it through handlers.</p>
+    </div>
+    <div class="pair">
+      <div class="window gborder">
+        <div class="window-bar"><span class="label">THE DIFF</span><span class="file">golden/src/v1/users.rs</span><span class="bar-spacer"></span><span class="tk-s">+5</span><span>−0</span></div>
+        <div class="diff grow">
+<div class="diff-line"><span class="ln">22 </span>          .<span class="tk-f">add</span>(<span class="tk-f">show</span>())</div>
+<div class="diff-line"><span class="ln">23 </span>          .<span class="tk-f">add</span>(<span class="tk-f">update</span>().<span class="tk-f">form</span>(forms::<span class="tk-f">user_update</span>()).<span class="tk-f">touch</span>(<span class="tk-c">UPDATED_AT</span>))</div>
+<div class="diff-line"><span class="ln">24 </span>          .<span class="tk-f">add</span>(<span class="tk-f">patch</span>().<span class="tk-f">form</span>(forms::<span class="tk-f">user_update</span>()).<span class="tk-f">touch</span>(<span class="tk-c">UPDATED_AT</span>))</div>
+<div class="diff-line add"><span class="ln">25 </span><span class="plus">+</span>         .<span class="tk-f">add</span>(</div>
+<div class="diff-line add"><span class="ln">26 </span><span class="plus">+</span>             presets::<span class="tk-f">transactional</span>(<span class="tk-f">delete</span>())</div>
+<div class="diff-line add"><span class="ln">27 </span><span class="plus">+</span>                 .<span class="tk-f">middleware</span>(middlewares::<span class="tk-f">admin</span>())</div>
+<div class="diff-line add"><span class="ln">28 </span><span class="plus">+</span>                 .<span class="tk-f">before_delete_hook</span>(hooks::users::refuse_if_user_has_posts),</div>
+<div class="diff-line add"><span class="ln">29 </span><span class="plus">+</span>         )</div>
+<div class="diff-line"><span class="ln">30 </span>  }</div>
+        </div>
+        <div class="window-foot">The whole change a reviewer reads to add an admin-only, transactional delete.</div>
+      </div>
+      <div class="window gborder glow-cyan">
+        <div class="window-bar"><span class="label">WHAT IT DOES</span><span class="bar-spacer"></span><span>efesus routes --explain</span></div>
+        <div class="scroll grow">
+<pre><span class="tk-strong">DELETE /api/v1/users/{id}</span>  <span class="tk-m">v1 · users · delete</span>
+  <span class="tk-m">table</span>        users (pk: id, bigint)
+  <span class="tk-m">transaction</span>  yes
+  <span class="tk-m">steps</span>
+     <span class="tk-m">1</span>  <span class="tk-k">▸ middleware</span> golden::middlewares::require_admin
+     <span class="tk-m">2</span>  transaction.open
+     <span class="tk-m">3</span>  query.base              <span class="tk-m">WHERE pk = {id}</span>
+     <span class="tk-m">4</span>  query.find              <span class="tk-m">LIMIT 1 → 404</span>
+     <span class="tk-m">5</span>  <span class="tk-k">▸ before_delete</span> golden::v1::hooks::users::refuse_if_user_has_posts
+     <span class="tk-m">6</span>  action.delete           <span class="tk-m">DELETE .. WHERE pk</span>
+     <span class="tk-m">7</span>  transaction.commit</pre>
+        </div>
+        <div class="window-foot">Who may call it, what runs in which order, and where the transaction starts and ends.</div>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact">
+        <h3>One declaration per endpoint</h3>
+        <p>A route exists only if a line of code adds it, so every new route shows up in the diff. No conventions to remember, no magic folders.</p>
+      </div>
+      <div class="fact">
+        <h3>Business rules stand alone</h3>
+        <p>Each hook is a named function. Review it on its own, and unit test it with no HTTP and no database.</p>
+      </div>
+      <div class="fact">
+        <h3>The schema is committed</h3>
+        <p><code class="inline-code">efesus schema pull</code> writes it as plain Rust. <code class="inline-code">efesus schema check</code> fails CI when the database drifts.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section llm" id="llm">
+    <div class="nebula" aria-hidden="true"></div>
+    <div class="split">
+      <div class="window gborder">
+        <div class="window-bar"><span class="file">LLM.md</span><span class="bar-spacer"></span><span class="badge">In every new project</span></div>
+        <div class="llm-file">
+          <p class="llm-quote">When this file and your memory disagree, <strong>this file wins.</strong></p>
+          <ol class="llm-toc">
+            <li><span class="n">1.</span> Rules</li>
+            <li><span class="n">8.</span> Forms and validation</li>
+            <li><span class="n">2.</span> Project layout</li>
+            <li><span class="n">9.</span> Pagination</li>
+            <li><span class="n">3.</span> Workflow</li>
+            <li><span class="n">10.</span> Errors at a glance</li>
+            <li><span class="n">4.</span> main.rs, lib.rs, app.rs</li>
+            <li><span class="n">11.</span> Transactions</li>
+            <li><span class="n">5.</span> Schema</li>
+            <li><span class="n">12.</span> Testing</li>
+            <li><span class="n">6.</span> Resources and endpoints</li>
+            <li class="hot">13. Not implemented yet</li>
+            <li><span class="n">7.</span> Hooks and events</li>
+            <li><span class="n">14.</span> Common mistakes</li>
+          </ol>
+          <div class="missing">
+            <span class="mono-label">DO NOT USE — THEY DO NOT EXIST</span>
+            <ul>
+              <li>search</li>
+              <li>upsert</li>
+              <li>ctx.db.raw(..)</li>
+              <li>cache</li>
+              <li>MySQL</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="section-head">
+          <p class="eyebrow">Built for agents</p>
+          <h2 class="h2">Written by agents. <span class="grad">Reviewed by people.</span></h2>
+          <p class="section-lead">{{ site.title }} is designed for teams where an LLM writes the first draft. One file teaches it the whole framework, and the compiler catches what it gets wrong.</p>
+        </div>
+        <div class="points">
+          <div class="point"><span class="arrow grad">→</span><h3>The whole API in one file</h3><p><code class="inline-code">efesus new</code> copies <a href="/LLM.md">LLM.md</a> into every project, next to the code it describes.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>It lists what does not exist</h3><p>So an agent does not invent a method. If it does anyway, the code does not compile.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>One way to write every feature</h3><p>An agent never picks between near-duplicates, and a reviewer checks every change against one pattern.</p></div>
+          <div class="point"><span class="arrow grad">→</span><h3>A machine-readable surface</h3><p><code class="inline-code">efesus routes --json</code> and an OpenAPI 3.1 document, both generated from the code.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="section-head">
+      <p class="eyebrow">Principles</p>
+      <h2 class="h2">Nothing hidden. <span class="grad">Nothing implicit.</span></h2>
+      <p class="section-lead">Frameworks that do a lot for you also hide a lot from you. In {{ site.title }} you declare what each endpoint does, and the compiler and startup checks reject what does not make sense.</p>
+    </div>
+    <div class="principles">
+      <div class="principle"><span class="num grad">01</span><h3>Explicit</h3><p>A route exists only if a line of your code adds it. Tables are never pluralized. Query features stay closed until you open them.</p></div>
+      <div class="principle"><span class="num grad">02</span><h3>Mistakes fail early</h3><p>A typo in a column name does not compile. Configuration mistakes stop the app at startup, all listed at once.</p></div>
+      <div class="principle"><span class="num grad">03</span><h3>Your data stays correct</h3><p>Every client value is converted to its column's type before any SQL runs. A panic returns a 500 and rolls the transaction back.</p></div>
+      <div class="principle"><span class="num grad">04</span><h3>Side effects are honest</h3><p>Hooks are awaited and can stop the request. <code class="inline-code">after_commit_event</code> runs only after a successful commit.</p></div>
+      <div class="principle"><span class="num grad">05</span><h3>Tested on two databases</h3><p>Every integration test runs against both SQLite and PostgreSQL. MySQL is planned.</p></div>
+      <div class="principle"><span class="num grad">06</span><h3>No macros in your code</h3><p>Plain Rust functions and values. The only generated code is your schema, committed and reviewable.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="cards-head">
+      <div class="section-head">
+        <p class="eyebrow">Documentation</p>
+        <h2 class="h2">Start building.</h2>
+      </div>
+      <a class="arrow-link" href="{{ site.docs_url }}">All documentation
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+      </a>
+    </div>
+    <div class="cards">
+      {%- for section in nav %}
+      <a class="card glass" href="{{ section.pages[0].url }}">
+        <span class="kicker">{{ section.pages | length }} page{% if section.pages | length != 1 %}s{% endif %}</span>
+        <span class="title">{{ section.title }}</span>
+        <p>{% for item in section.pages %}{{ item.title }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      </a>
+      {%- endfor %}
+    </div>
+  </section>
+
+  <section class="wrap section" id="status">
+    <div class="status gborder">
+      <div class="status-head">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Project status</p>
+        <h2>{{ site.title }} is an early MVP.</h2>
+        <p>Read this before you build anything real on it.</p>
+      </div>
+      <dl>
+        <div><dt>Production-ready</dt><dd>Not yet</dd></div>
+        <div><dt>API stability</dt><dd>Will change between versions</dd></div>
+        <div><dt>crates.io</dt><dd>Not published</dd></div>
+        <div><dt>Tested on</dt><dd>SQLite and PostgreSQL, every integration test</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="brand" href="/">{{ mark("logo-footer", 20) }}<span>{{ site.title | lower }}</span></a>
+      <span class="license">MIT License</span>
+      <span class="header-spacer"></span>
+      <nav aria-label="Footer">
+        <a href="{{ site.docs_url }}">Docs</a>
+        <a href="/LLM.md">LLM.md</a>
+        {%- if site.github %}<a href="{{ site.github }}">GitHub</a>{% endif %}
+      </nav>
+    </div>
+  </footer>
+</main>
+{% endblock %}

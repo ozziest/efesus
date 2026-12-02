@@ -1,0 +1,69 @@
+/* Design tokens: the "Deep Field" look. Every color and font in the theme comes from here. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Ground and surfaces */
+  --bg: #04030b;
+  --surface: #0a0918;
+  --surface-2: #0e0c22;
+  --surface-3: #14122b;
+  --glass: rgba(14, 12, 34, 0.62);
+
+  /* Hairlines */
+  --line: #1c1a36;
+  --line-2: #23213f;
+  --line-3: #2a2750;
+
+  /* Text, brightest to faintest. All pass 4.5:1 on --bg. */
+  --text: #f1f0ff;
+  --body: #b9b6d6;
+  --muted: #9a97b8;
+  --dim: #827ea8;
+
+  /* Accents */
+  --cyan: #5cf4ff;
+  --violet: #8b5cff;
+  --magenta: #ff4fd8;
+  --pink: #ff7bda;
+  --mint: #a3f7bf;
+  --amber: #ffc66d;
+  --lavender: #b79cff;
+  --sky: #8fb8ff;
+  --ice: #7df9ff;
+
+  --grad: linear-gradient(95deg, var(--cyan), var(--violet) 50%, var(--magenta));
+  --grad-border: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--cyan) 70%, transparent),
+    rgba(139, 92, 255, 0.35) 40%,
+    rgba(255, 79, 216, 0.55)
+  );
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+
+  --header-h: 64px;
+  --page-max: 1280px;
+  --docs-max: 1440px;
+}

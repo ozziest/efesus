@@ -7,6 +7,7 @@ use crate::app::Resource;
 use crate::schema::users::{self, CREATED_AT, UPDATED_AT};
 use crate::{forms, middlewares, presets, views};
 
+// docs:start users_resource
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
         .add(
@@ -28,3 +29,4 @@ pub fn resource() -> Resource {
                 .before_delete_hook(hooks::users::refuse_if_user_has_posts),
         )
 }
+// docs:end users_resource

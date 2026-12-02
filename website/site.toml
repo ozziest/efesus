@@ -1,0 +1,15 @@
+# Site settings. Page content lives in content/; the look lives in theme/.
+
+title = "Efesus"
+description = "Efesus turns database tables into REST endpoints in Rust. Every endpoint is written out in code you can read, review and trust."
+
+# The repository URL. Leave it empty to hide the GitHub links.
+github = ""
+
+# Header links: a content file, or a site path.
+nav = [
+  { label = "Docs", href = "01-getting-started/01-introduction.md" },
+  { label = "Resources", href = "02-core-concepts/01-resources-and-endpoints.md" },
+  { label = "Hooks", href = "03-business-logic/01-hooks-and-events.md" },
+  { label = "LLM.md", href = "/LLM.md" },
+]

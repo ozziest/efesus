@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/efesus", "crates/efesus-cli", "golden"]
+members = ["crates/efesus", "crates/efesus-cli", "crates/efesus-docs", "golden"]
 
 [workspace.package]
 edition = "2024"

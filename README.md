@@ -159,6 +159,8 @@ No Docker? `EFESUS_SKIP_POSTGRES=1 cargo test --workspace` runs the SQLite half.
 | [`crates/efesus`](crates/efesus) | The framework |
 | [`crates/efesus-cli`](crates/efesus-cli) | The `efesus` command: `schema pull`, `schema check`, `routes` |
 | [`golden`](golden) | The reference project. Copy patterns from here. |
+| [`website`](website) | The documentation website: Markdown pages, theme and settings |
+| [`crates/efesus-docs`](crates/efesus-docs) | Builds the website: `cargo run -p efesus-docs` (or `-- serve`) |
 | [`LLM.md`](LLM.md) | The complete usage guide, written for AI coding agents and readable by humans |
 
 ## Background
