@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Pins a Scalar API Reference version for `rex::docs_ui`:
+# Pins a Scalar API Reference version for `efesus::docs_ui`:
 #   scripts/scalar-pin.sh 1.86.1
 # Downloads the bundle from the npm registry and from jsDelivr, checks that the bytes are the
-# same, and prints the constants to copy into crates/rex/src/docs_ui.rs.
+# same, and prints the constants to copy into crates/efesus/src/docs_ui.rs.
 set -euo pipefail
 
 version="${1:?usage: scripts/scalar-pin.sh <version>}"

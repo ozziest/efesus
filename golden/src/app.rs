@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rex::rate_limit::RateLimit;
+use efesus::rate_limit::RateLimit;
 
 use crate::mailer::Mailer;
 
@@ -23,31 +23,31 @@ impl AppState {
     }
 }
 
-pub type App = rex::App<AppState>;
-pub type Version = rex::Version<AppState>;
-pub type Resource = rex::Resource<AppState>;
+pub type App = efesus::App<AppState>;
+pub type Version = efesus::Version<AppState>;
+pub type Resource = efesus::Resource<AppState>;
 
 // Endpoint builders (for preset return types).
-pub type Insert = rex::Insert<AppState>;
-pub type Paginate = rex::Paginate<AppState>;
-pub type ListAll = rex::ListAll<AppState>;
-pub type Show = rex::Show<AppState>;
-pub type Update = rex::Update<AppState>;
-pub type Patch = rex::Patch<AppState>;
-pub type Delete = rex::Delete<AppState>;
+pub type Insert = efesus::Insert<AppState>;
+pub type Paginate = efesus::Paginate<AppState>;
+pub type ListAll = efesus::ListAll<AppState>;
+pub type Show = efesus::Show<AppState>;
+pub type Update = efesus::Update<AppState>;
+pub type Patch = efesus::Patch<AppState>;
+pub type Delete = efesus::Delete<AppState>;
 
 // Middleware context, then hook contexts (one per slot).
-pub type RequestCtx = rex::RequestCtx<AppState>;
-pub type BeforeInsert = rex::BeforeInsert<AppState>;
-pub type AfterInsert = rex::AfterInsert<AppState>;
-pub type ListQuery = rex::ListQuery<AppState>;
-pub type PageResult = rex::PageResult<AppState>;
-pub type AllResult = rex::AllResult<AppState>;
-pub type ShowQuery = rex::ShowQuery<AppState>;
-pub type ShowResult = rex::ShowResult<AppState>;
-pub type ItemQuery = rex::ItemQuery<AppState>;
-pub type FoundItem = rex::FoundItem<AppState>;
-pub type BeforeUpdate = rex::BeforeUpdate<AppState>;
-pub type AfterUpdate = rex::AfterUpdate<AppState>;
-pub type BeforeDelete = rex::BeforeDelete<AppState>;
-pub type AfterDelete = rex::AfterDelete<AppState>;
+pub type RequestCtx = efesus::RequestCtx<AppState>;
+pub type BeforeInsert = efesus::BeforeInsert<AppState>;
+pub type AfterInsert = efesus::AfterInsert<AppState>;
+pub type ListQuery = efesus::ListQuery<AppState>;
+pub type PageResult = efesus::PageResult<AppState>;
+pub type AllResult = efesus::AllResult<AppState>;
+pub type ShowQuery = efesus::ShowQuery<AppState>;
+pub type ShowResult = efesus::ShowResult<AppState>;
+pub type ItemQuery = efesus::ItemQuery<AppState>;
+pub type FoundItem = efesus::FoundItem<AppState>;
+pub type BeforeUpdate = efesus::BeforeUpdate<AppState>;
+pub type AfterUpdate = efesus::AfterUpdate<AppState>;
+pub type BeforeDelete = efesus::BeforeDelete<AppState>;
+pub type AfterDelete = efesus::AfterDelete<AppState>;

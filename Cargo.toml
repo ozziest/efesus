@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rex", "crates/rex-cli", "golden"]
+members = ["crates/efesus", "crates/efesus-cli", "golden"]
 
 [workspace.package]
 edition = "2024"
@@ -8,7 +8,7 @@ version = "0.0.1"
 license = "MIT"
 
 [workspace.dependencies]
-rex = { path = "crates/rex" }
+efesus = { path = "crates/efesus" }
 axum = "0.8.9"
 multer = "3"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }

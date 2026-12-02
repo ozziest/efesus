@@ -1,7 +1,7 @@
 //! Output shapes. A view hides columns and reshapes rows on the response only; hooks still see
 //! the full row. Hidden columns are removed after every map, so a map cannot leak one.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::schema::users;
 

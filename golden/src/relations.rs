@@ -1,7 +1,7 @@
 //! Relations between tables. Plain consts: they create no routes. Argument order is always
 //! (name, column of this table, column of the other table).
 
-use rex::schema::Relation;
+use efesus::schema::Relation;
 
 use crate::schema::{posts, users};
 

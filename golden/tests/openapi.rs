@@ -1,10 +1,10 @@
 //! The OpenAPI document of the golden app: valid OpenAPI 3.1, and equal to `openapi.json`, so a
 //! change to it shows up in review as a diff of that file.
 //!
-//! After an intended change: `REX_UPDATE_SNAPSHOT=1 cargo test -p golden --test openapi`.
+//! After an intended change: `EFESUS_UPDATE_SNAPSHOT=1 cargo test -p golden --test openapi`.
 
 mod common;
-#[path = "../../crates/rex/tests/common/openapi_check.rs"]
+#[path = "../../crates/efesus/tests/common/openapi_check.rs"]
 mod openapi_check;
 
 use common::each_backend;
@@ -20,16 +20,16 @@ async fn the_document_is_valid_and_matches_the_snapshot() {
         assert!(errors.is_empty(), "[{}] {errors:#?}", env.backend);
 
         let pretty = serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n";
-        if std::env::var("REX_UPDATE_SNAPSHOT").is_ok_and(|v| v == "1") {
+        if std::env::var("EFESUS_UPDATE_SNAPSHOT").is_ok_and(|v| v == "1") {
             std::fs::write(SNAPSHOT, &pretty).unwrap_or_else(|e| panic!("cannot write {SNAPSHOT}: {e}"));
         }
         let stored: Value = std::fs::read_to_string(SNAPSHOT)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_else(|| panic!("{SNAPSHOT} is missing; create it with REX_UPDATE_SNAPSHOT=1"));
+            .unwrap_or_else(|| panic!("{SNAPSHOT} is missing; create it with EFESUS_UPDATE_SNAPSHOT=1"));
         assert!(
             stored == doc,
-            "[{}] the document changed. If that is intended: REX_UPDATE_SNAPSHOT=1 cargo test -p golden --test openapi, then review the diff of golden/openapi.json",
+            "[{}] the document changed. If that is intended: EFESUS_UPDATE_SNAPSHOT=1 cargo test -p golden --test openapi, then review the diff of golden/openapi.json",
             env.backend
         );
     })
@@ -54,7 +54,7 @@ async fn responses_fit_the_document() {
         let doc = env.client.get("/openapi.json").await.body;
         let created = env
             .client
-            .post("/api/v1/users", rex::serde_json::json!({ "name": "Ada", "email": "ada@example.com" }))
+            .post("/api/v1/users", efesus::serde_json::json!({ "name": "Ada", "email": "ada@example.com" }))
             .await;
         let calls = [
             ("POST", "/api/v1/users", created),

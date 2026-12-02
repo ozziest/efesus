@@ -1,7 +1,7 @@
 //! Validation rule sets. Rules are values; a typo in a rule name does not compile.
 
-use rex::prelude::*;
-use rex::rules::{between, email, integer, max, min, required};
+use efesus::prelude::*;
+use efesus::rules::{between, email, integer, max, min, required};
 
 use crate::schema::{posts, tags, users};
 

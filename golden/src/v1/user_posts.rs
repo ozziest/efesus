@@ -1,8 +1,8 @@
 //! `/api/v1/users/{user_id}/posts`: one user's posts. The same table as `/posts`, published a
-//! second time under its author. Rex checks the user exists, filters on `posts.user_id`, and
+//! second time under its author. Efesus checks the user exists, filters on `posts.user_id`, and
 //! sets it on insert.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use super::hooks;
 use crate::app::Resource;

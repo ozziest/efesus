@@ -1,7 +1,7 @@
 mod common;
 
 use common::each_backend;
-use rex::serde_json::json;
+use efesus::serde_json::json;
 
 async fn author(env: &common::Env) -> i64 {
     env.client.post("/api/v1/users", json!({ "email": "author@x.io", "name": "Author" })).await.body["id"]

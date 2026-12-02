@@ -1,6 +1,6 @@
 //! `/api/v1/posts`.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use super::hooks;
 use crate::app::Resource;

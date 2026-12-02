@@ -1,8 +1,8 @@
 //! Project presets: ordinary functions that return pre-configured builders. Read the body to
 //! know what a preset does; override any setting by calling the method again.
 
-use rex::Endpoint;
-use rex::prelude::*;
+use efesus::Endpoint;
+use efesus::prelude::*;
 
 use crate::app::{Paginate, Resource};
 use crate::middlewares;

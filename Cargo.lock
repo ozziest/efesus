@@ -407,6 +407,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "efesus"
+version = "0.0.1"
+dependencies = [
+ "axum",
+ "base64",
+ "chrono",
+ "futures",
+ "http-body-util",
+ "jsonschema",
+ "matchit",
+ "multer",
+ "regex",
+ "rust_decimal",
+ "sea-query",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "efesus-cli"
+version = "0.0.1"
+dependencies = [
+ "dotenvy",
+ "efesus",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -693,9 +732,9 @@ name = "golden"
 version = "0.0.1"
 dependencies = [
  "dotenvy",
+ "efesus",
+ "efesus-cli",
  "jsonschema",
- "rex",
- "rex-cli",
  "serde_json",
  "sqlx",
  "tempfile",
@@ -1537,45 +1576,6 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
-
-[[package]]
-name = "rex"
-version = "0.0.1"
-dependencies = [
- "axum",
- "base64",
- "chrono",
- "futures",
- "http-body-util",
- "jsonschema",
- "matchit",
- "multer",
- "regex",
- "rust_decimal",
- "sea-query",
- "serde_json",
- "sha2",
- "sqlx",
- "tempfile",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
-name = "rex-cli"
-version = "0.0.1"
-dependencies = [
- "dotenvy",
- "rex",
- "sqlx",
- "tempfile",
- "tokio",
- "toml",
- "uuid",
-]
 
 [[package]]
 name = "rust_decimal"

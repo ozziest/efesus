@@ -1,11 +1,11 @@
 //! Middlewares: `async fn(ctx: RequestCtx) -> HookResult<RequestCtx>`, attached with
 //! `Resource::middleware(..)` or `<endpoint>.middleware(..)`. They run before the transaction.
 //!
-//! Rex cannot see what a middleware checks, so each one is attached as a
+//! Efesus cannot see what a middleware checks, so each one is attached as a
 //! `DocumentedMiddleware`: the function plus what it means for clients. The OpenAPI document
 //! of every endpoint it guards says so.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::app::{AppState, RequestCtx};
 
@@ -54,8 +54,8 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 mod tests {
     use std::sync::Arc;
 
-    use rex::prelude::*;
-    use rex::{EndpointInfo, EndpointKind};
+    use efesus::prelude::*;
+    use efesus::{EndpointInfo, EndpointKind};
 
     use super::{Admin, constant_time_eq, require_admin};
     use crate::app::{AppState, RequestCtx};

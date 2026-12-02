@@ -1,9 +1,9 @@
-# Rex API
+# Efesus
 
-**REST APIs you can read, review and trust.** Rex turns your database tables into REST
+**REST APIs you can read, review and trust.** Efesus turns your database tables into REST
 endpoints in Rust, and every one of those endpoints is written out in code.
 
-> ⚠️ **Rex is not production-ready.** It is an early MVP. See [Project status](#project-status)
+> ⚠️ **Efesus is not production-ready.** It is an early MVP. See [Project status](#project-status)
 > before you build anything real on it.
 
 ---
@@ -12,7 +12,7 @@ Frameworks that do a lot for you also hide a lot from you. With hidden conventio
 and runtime reflection, the code you read is not the code that runs. That hurts most at code
 review, and more so now that AI agents write much of the code.
 
-Rex does not hide anything. You declare what each endpoint does, and the Rust compiler and Rex's
+Efesus does not hide anything. You declare what each endpoint does, and the Rust compiler and Efesus's
 startup checks reject what does not make sense. Any route can tell you, step by step, what it
 does.
 
@@ -56,9 +56,9 @@ pub async fn email_must_be_unique(ctx: BeforeInsert) -> HookResult<BeforeInsert>
 ## Ask any route what it does
 
 ```
-$ cargo run -- rex routes --explain "POST /api/v1/users"
+$ cargo run -- efesus routes --explain "POST /api/v1/users"
 
-POST /api/v1/users  v1 · users · insert → rex::handlers::insert
+POST /api/v1/users  v1 · users · insert → efesus::handlers::insert
   table        users (pk: id, bigint)
   transaction  yes
   steps
@@ -73,10 +73,10 @@ POST /api/v1/users  v1 · users · insert → rex::handlers::insert
      9  ▸ after_commit event golden::v1::hooks::users::send_welcome_email
 ```
 
-This output is not hand-written documentation that can go stale. A test in Rex checks, on every
+This output is not hand-written documentation that can go stale. A test in Efesus checks, on every
 endpoint type, that the steps it prints are exactly the steps a real request runs.
 
-## Why Rex
+## Why Efesus
 
 - **Explicit.**
   - A route exists only if a line of your code adds it.
@@ -90,7 +90,7 @@ endpoint type, that the steps it prints are exactly the steps a real request run
   - Each client value is converted to its column's type before any SQL runs.
   - SQL is built only from generated schema constants.
   - A panic returns a 500 and rolls the transaction back.
-  - Rex returns an error instead of guessing, for example when the database no longer matches
+  - Efesus returns an error instead of guessing, for example when the database no longer matches
     the generated schema.
 - **Side effects are honest.**
   - Hooks are awaited and can stop the request.
@@ -101,11 +101,11 @@ endpoint type, that the steps it prints are exactly the steps a real request run
   - [`LLM.md`](LLM.md) gives coding agents the whole API, and lists what does not exist so they
     do not invent it.
 - **No macros in your code.** Plain Rust functions and values. The only generated code is your
-  schema, from `rex schema pull`, and it is committed and reviewable.
+  schema, from `efesus schema pull`, and it is committed and reviewable.
 
 ## Project status
 
-Rex is **not ready for production**. In plain terms:
+Efesus is **not ready for production**. In plain terms:
 
 - **Features are missing.**
   - There is no authentication or middleware yet.
@@ -117,7 +117,7 @@ Rex is **not ready for production**. In plain terms:
   performance benchmarks.
 - **It runs on SQLite and PostgreSQL only.** MySQL is planned.
 
-The core is tested: every integration test runs against both SQLite and PostgreSQL. Use Rex to
+The core is tested: every integration test runs against both SQLite and PostgreSQL. Use Efesus to
 explore, prototype and give feedback, but don't run anything important on it yet.
 
 ## Quick start
@@ -125,7 +125,7 @@ explore, prototype and give feedback, but don't run anything important on it yet
 You need stable Rust and Docker; Docker runs PostgreSQL for the tests.
 
 ```bash
-git clone <this repo> && cd rex-api
+git clone <this repo> && cd efesus-api
 docker compose up -d                 # PostgreSQL on port 55432
 cargo test --workspace               # runs every test on SQLite and PostgreSQL
 
@@ -142,28 +142,28 @@ curl -X POST localhost:3000/api/v1/users \
 curl localhost:3000/api/v1/users
 ```
 
-No Docker? `REX_SKIP_POSTGRES=1 cargo test --workspace` runs the SQLite half.
+No Docker? `EFESUS_SKIP_POSTGRES=1 cargo test --workspace` runs the SQLite half.
 
-## How you work with Rex
+## How you work with Efesus
 
-1. Write a migration in plain SQL. Rex has no migration tool; use the one you like.
-2. Run `rex schema pull` to generate `src/schema/*.rs` from the database, then review the diff.
+1. Write a migration in plain SQL. Efesus has no migration tool; use the one you like.
+2. Run `efesus schema pull` to generate `src/schema/*.rs` from the database, then review the diff.
 3. Declare resources and endpoints, and put business rules in hooks.
-4. Run `cargo run -- rex routes --explain "<METHOD> <path>"` to check a route's flow.
-5. Run `rex schema check` in CI; it fails when the code and the database drift apart.
+4. Run `cargo run -- efesus routes --explain "<METHOD> <path>"` to check a route's flow.
+5. Run `efesus schema check` in CI; it fails when the code and the database drift apart.
 
 ## Repository
 
 | Path | What it is |
 |---|---|
-| [`crates/rex`](crates/rex) | The framework |
-| [`crates/rex-cli`](crates/rex-cli) | The `rex` command: `schema pull`, `schema check`, `routes` |
+| [`crates/efesus`](crates/efesus) | The framework |
+| [`crates/efesus-cli`](crates/efesus-cli) | The `efesus` command: `schema pull`, `schema check`, `routes` |
 | [`golden`](golden) | The reference project. Copy patterns from here. |
 | [`LLM.md`](LLM.md) | The complete usage guide, written for AI coding agents and readable by humans |
 
 ## Background
 
-Rex grows out of [Axe API](https://github.com/axe-api/axe-api), a Node.js framework by the same
+Efesus grows out of [Axe API](https://github.com/axe-api/axe-api), a Node.js framework by the same
 author. It keeps the core idea of turning a database schema into a REST API with very little code.
 It drops the magic: auto-discovery, naming conventions and implicit behavior.
 

@@ -1,13 +1,13 @@
-//! `GET /health`: a custom route. The handler is plain code behind Rex's wrapper (middlewares,
+//! `GET /health`: a custom route. The handler is plain code behind Efesus's wrapper (middlewares,
 //! panic catching); nothing of a built-in endpoint runs unless it is called here.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::app::{AppState, RequestCtx};
 use crate::schema::users;
 
-/// The route and its documentation (Rex cannot see what a handler sends).
-pub fn route() -> rex::route::CustomRoute<AppState> {
+/// The route and its documentation (Efesus cannot see what a handler sends).
+pub fn route() -> efesus::route::CustomRoute<AppState> {
     route::get("/health").handler(check).doc(
         RouteDocument::new("Health check").description("Answers when the server and its database work.").response(
             200,

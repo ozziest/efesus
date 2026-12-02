@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use rex::Halt;
+use efesus::Halt;
 
 #[derive(Default)]
 pub struct Mailer {

@@ -1,7 +1,7 @@
 mod common;
 
 use common::{each_backend, eventually};
-use rex::serde_json::json;
+use efesus::serde_json::json;
 
 #[tokio::test]
 async fn sign_up_normalizes_and_sends_welcome_mail() {

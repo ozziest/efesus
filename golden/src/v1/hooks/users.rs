@@ -1,4 +1,4 @@
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::app::{AfterInsert, BeforeDelete, BeforeInsert};
 use crate::schema::{posts, users};
@@ -41,8 +41,8 @@ pub async fn refuse_if_user_has_posts(ctx: BeforeDelete) -> HookResult<BeforeDel
 mod tests {
     use std::sync::Arc;
 
-    use rex::prelude::*;
-    use rex::{EndpointInfo, EndpointKind};
+    use efesus::prelude::*;
+    use efesus::{EndpointInfo, EndpointKind};
 
     use super::normalize_email;
     use crate::app::{AppState, BeforeInsert};

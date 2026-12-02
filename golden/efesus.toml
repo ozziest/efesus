@@ -1,0 +1,7 @@
+# Settings for the `efesus` CLI (`efesus schema pull`, `efesus schema check`).
+[database]
+url_env = "DATABASE_URL"
+
+[schema]
+out = "src/schema"
+exclude = ["_sqlx_migrations"]

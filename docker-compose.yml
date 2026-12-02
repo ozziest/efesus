@@ -1,12 +1,12 @@
 # PostgreSQL for integration tests and the golden app.
 # Start:  docker compose up -d
-# Tests read REX_TEST_POSTGRES_URL (default below).
+# Tests read EFESUS_TEST_POSTGRES_URL (default below).
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_USER: rex
-      POSTGRES_PASSWORD: rex
-      POSTGRES_DB: rex
+      POSTGRES_USER: efesus
+      POSTGRES_PASSWORD: efesus
+      POSTGRES_DB: efesus
     ports:
       - "55432:5432"

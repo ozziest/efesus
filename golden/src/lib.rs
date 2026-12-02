@@ -1,4 +1,4 @@
-//! The golden Rex API project: a small blog API (users, posts).
+//! The golden Efesus project: a small blog API (users, posts).
 //!
 //! `main.rs` and the tests both call [`build`], so tests exercise exactly the served app.
 
@@ -15,7 +15,7 @@ pub mod schema;
 pub mod v1;
 pub mod views;
 
-use rex::{AppConfig, BuildErrors, BuiltApp, Database};
+use efesus::{AppConfig, BuildErrors, BuiltApp, Database};
 
 use app::{App, AppState};
 
@@ -25,7 +25,7 @@ pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltAp
         .version(v1::version())
         .route(health::route()) // outside every version: /health
         .openapi("/openapi.json") // generated from the builders; off unless asked
-        .openapi_base(rex::serde_json::json!({ "info": { "title": "Golden blog API", "version": "0.1.0" } }))
+        .openapi_base(efesus::serde_json::json!({ "info": { "title": "Golden blog API", "version": "0.1.0" } }))
         .docs_ui("/docs") // Scalar API reference for /openapi.json
         .build()
 }

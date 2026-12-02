@@ -1,6 +1,6 @@
 //! Reusable forms (fillable + rules). One value, used by several endpoints.
 
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::rules;
 use crate::schema::{posts, tags, users};

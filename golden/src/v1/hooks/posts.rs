@@ -1,4 +1,4 @@
-use rex::prelude::*;
+use efesus::prelude::*;
 
 use crate::app::{ListQuery, ShowQuery};
 use crate::schema::posts;
