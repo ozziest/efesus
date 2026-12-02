@@ -31,6 +31,14 @@ impl<C> Clone for Slot<C> {
     }
 }
 
+impl<C> Slot<C> {
+    /// True when a hook (not only events) runs here: hooks may change the context, events
+    /// cannot.
+    pub fn has_hooks(&self) -> bool {
+        self.entries.iter().any(|entry| matches!(entry, SlotEntry::Hook(_)))
+    }
+}
+
 impl<C: Detach> Slot<C> {
     pub fn new(name: &'static str) -> Self {
         Slot { name, entries: Vec::new() }

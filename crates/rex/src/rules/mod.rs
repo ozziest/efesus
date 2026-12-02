@@ -11,6 +11,7 @@
 //! Except `required`, rules skip a missing or `null` value.
 
 mod builtin;
+pub(crate) mod doc;
 mod more;
 mod rule;
 mod set;

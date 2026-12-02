@@ -101,18 +101,33 @@ impl<S> EndpointDef<S> {
         }
     }
 
-    /// True on endpoints of a nested resource.
-    pub(crate) fn has_parents(&self) -> bool {
+    /// The parents of a nested resource, outermost first (empty on custom routes).
+    pub(crate) fn parents(&self) -> &[crate::parents::Parent] {
         match self {
-            EndpointDef::Insert(e) => !e.common.parents.is_empty(),
-            EndpointDef::Paginate(e) => !e.common.parents.is_empty(),
-            EndpointDef::ListAll(e) => !e.common.parents.is_empty(),
-            EndpointDef::Show(e) => !e.common.parents.is_empty(),
-            EndpointDef::Update(e) => !e.common.parents.is_empty(),
-            EndpointDef::Patch(e) => !e.common.parents.is_empty(),
-            EndpointDef::Delete(e) => !e.common.parents.is_empty(),
-            EndpointDef::ForceDelete(e) => !e.common.parents.is_empty(),
-            EndpointDef::Custom(_) => false,
+            EndpointDef::Insert(e) => &e.common.parents,
+            EndpointDef::Paginate(e) => &e.common.parents,
+            EndpointDef::ListAll(e) => &e.common.parents,
+            EndpointDef::Show(e) => &e.common.parents,
+            EndpointDef::Update(e) => &e.common.parents,
+            EndpointDef::Patch(e) => &e.common.parents,
+            EndpointDef::Delete(e) => &e.common.parents,
+            EndpointDef::ForceDelete(e) => &e.common.parents,
+            EndpointDef::Custom(_) => &[],
+        }
+    }
+
+    /// True when a hook runs on the rows after Rex built them (`after_query`, `after_insert`,
+    /// `after_update`, `after_patch`): it may add or remove keys, so the document cannot promise
+    /// every column.
+    pub(crate) fn hooks_reshape_rows(&self) -> bool {
+        match self {
+            EndpointDef::Insert(e) => e.after_insert.has_hooks(),
+            EndpointDef::Paginate(e) => e.after_query.has_hooks(),
+            EndpointDef::ListAll(e) => e.after_query.has_hooks(),
+            EndpointDef::Show(e) => e.after_query.has_hooks(),
+            EndpointDef::Update(e) => e.after_update.has_hooks(),
+            EndpointDef::Patch(e) => e.after_patch.has_hooks(),
+            EndpointDef::Delete(_) | EndpointDef::ForceDelete(_) | EndpointDef::Custom(_) => false,
         }
     }
 

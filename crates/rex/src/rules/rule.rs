@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::doc::RuleDoc;
 use crate::i18n::Message;
 use crate::record::Record;
 use crate::schema::Column;
@@ -20,6 +21,8 @@ pub struct Rule {
     problem: Option<String>,
     /// Other columns the rule reads (`same(PASSWORD)`): they must belong to the table.
     columns: Vec<Column>,
+    /// What the rule means in the OpenAPI document; empty for rules it cannot express.
+    docs: Vec<RuleDoc>,
 }
 
 impl Rule {
@@ -40,7 +43,15 @@ impl Rule {
         key: &'static str,
         check: impl Fn(&str, &Value, &Record) -> Result<(), Message> + Send + Sync + 'static,
     ) -> Self {
-        Self { name, key, runs_on_missing: false, check: Arc::new(check), problem: None, columns: Vec::new() }
+        Self {
+            name,
+            key,
+            runs_on_missing: false,
+            check: Arc::new(check),
+            problem: None,
+            columns: Vec::new(),
+            docs: Vec::new(),
+        }
     }
 
     pub(crate) fn with_problem(mut self, problem: String) -> Self {
@@ -51,6 +62,16 @@ impl Rule {
     pub(crate) fn reads(mut self, column: Column) -> Self {
         self.columns.push(column);
         self
+    }
+
+    /// Adds what the rule means in the OpenAPI document (appends).
+    pub(crate) fn documented(mut self, docs: impl IntoIterator<Item = RuleDoc>) -> Self {
+        self.docs.extend(docs);
+        self
+    }
+
+    pub(crate) fn docs(&self) -> &[RuleDoc] {
+        &self.docs
     }
 
     pub(crate) fn problem(&self) -> Option<&str> {

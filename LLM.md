@@ -149,13 +149,27 @@ App::new(config, db, state)
 
 What the document contains:
 
-- Request bodies list the fillable columns, typed from the schema. `required` comes from
-  `required()` rules; patch has no required fields.
-- Responses are the table's columns minus the view's hidden ones, plus `additionalProperties`
-  for map extras and includes.
-- Only the query features the endpoint opened are listed (`page`, `per_page`, `fields`, `sort`,
-  `q`, `with`, `trashed`), with what they allow.
-- Custom routes appear as `Custom endpoint (<handler>)`.
+- **Request bodies.** Bodies list the fillable columns, typed from the schema, and JSON, form and multipart all take them.
+  - Rules become JSON Schema keywords that accept the same values:
+    - `min`/`max`/`between` become `minLength`, `minimum` or `minItems`, depending on the column type.
+    - `email`, `uuid`, `url` and `date` become `format`.
+    - `regex` and `alpha*` become `pattern`.
+    - `in_list` becomes `enum`, and `not_in` becomes `not.enum`.
+  - Every rule is also named in the field's description, so `custom`, `same` and `different` show up too.
+  - `required` comes from `required()` rules; patch has no required fields.
+  - With `reject_unknown()` the body gets `additionalProperties: false`.
+  - The field description says when the server overwrites a field (timestamps, `touch`, the parent column).
+- **Responses.** Responses are the table's columns minus the view's hidden ones, plus the opened includes: `has_one` is an object or `null`, `has_many` is an array, each in its own view.
+  - Columns are `required` only when nothing can drop one: no `?fields=`, no view or version map, and no hook on the finished rows.
+  - Numeric is written as a string and binary as a byte array.
+- **Parameters.** Only the query features the endpoint opened are listed, with exactly what they allow:
+  - `per_page` with its bounds.
+  - `fields`, `sort` and flat `with` as comma-separated enum lists.
+  - `q` with a JSON schema built from the allowed fields and operators.
+  - `trashed`.
+  - Path parameters are typed by their column, and `Accept-Language` is listed when the version has several languages.
+- **Names.** Shapes live in `components/schemas` under names that describe them (`users.without_email`, `posts.with_author`, `v1.users.insert.body`). The names do not change when routes move. Names in your `openapi_base` are never taken.
+- **Not generated.** Custom routes appear as `Custom endpoint (<handler>)`. Hooks and middlewares are your code, so 401/403/429 and the types of map extras are not generated.
 
 There is no docs UI. Serve one yourself from the JSON if you need it.
 

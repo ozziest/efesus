@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::Rule;
+use super::doc::RuleDoc;
 use crate::i18n::Message;
 use crate::record::Record;
 use crate::schema::Column;
@@ -30,12 +31,14 @@ pub fn date() -> Rule {
     text_rule("date".into(), "date", |s| {
         chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok() || parse_timestamp(s).is_some()
     })
+    .documented([RuleDoc::Date])
 }
 
 /// The value must not be one of `refused`.
 pub fn not_in<V: Into<Value>>(refused: impl IntoIterator<Item = V>) -> Rule {
     let refused: Vec<Value> = refused.into_iter().map(Into::into).collect();
     let name = format!("not_in({})", refused.iter().map(Value::to_string).collect::<Vec<_>>().join(", "));
+    let doc = RuleDoc::NoneOf(refused.clone());
     Rule::with_message(
         name,
         "not_in",
@@ -43,6 +46,7 @@ pub fn not_in<V: Into<Value>>(refused: impl IntoIterator<Item = V>) -> Rule {
             if refused.contains(value) { Err(fail("not_in", field)) } else { Ok(()) }
         },
     )
+    .documented([doc])
 }
 
 /// The string must match `pattern` (Rust `regex` syntax; matching takes linear time, so no
@@ -50,7 +54,7 @@ pub fn not_in<V: Into<Value>>(refused: impl IntoIterator<Item = V>) -> Rule {
 pub fn regex(pattern: &str) -> Rule {
     let name = format!("regex({pattern:?})");
     match ::regex::Regex::new(pattern) {
-        Ok(re) => text_rule(name, "regex", move |s| re.is_match(s)),
+        Ok(re) => text_rule(name, "regex", move |s| re.is_match(s)).documented([RuleDoc::Pattern(pattern.to_string())]),
         Err(e) => Rule::with_message(name, "regex", |field, _, _| Err(fail("regex", field)))
             .with_problem(format!("the pattern does not compile: {e}")),
     }
@@ -65,11 +69,12 @@ pub fn url() -> Rule {
             !host.is_empty() && !s.chars().any(char::is_whitespace)
         })
     })
+    .documented([RuleDoc::Format("uri"), RuleDoc::Pattern(r"^https?://[^\s/?#]\S*$".to_string())])
 }
 
 /// A UUID string (for text columns; a `Uuid` column checks this by its type already).
 pub fn uuid() -> Rule {
-    text_rule("uuid".into(), "uuid", |s| ::uuid::Uuid::parse_str(s).is_ok())
+    text_rule("uuid".into(), "uuid", |s| ::uuid::Uuid::parse_str(s).is_ok()).documented([RuleDoc::Format("uuid")])
 }
 
 /// The value equals the value of `other` in the same record: `same(users::PASSWORD)`.
@@ -91,11 +96,13 @@ pub fn different(other: Column) -> Rule {
 /// ASCII letters only.
 pub fn alpha() -> Rule {
     text_rule("alpha".into(), "alpha", |s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphabetic()))
+        .documented([RuleDoc::Pattern("^[A-Za-z]+$".to_string())])
 }
 
 /// ASCII letters and digits only.
 pub fn alpha_num() -> Rule {
     text_rule("alpha_num".into(), "alpha_num", |s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric()))
+        .documented([RuleDoc::Pattern("^[A-Za-z0-9]+$".to_string())])
 }
 
 /// ASCII letters, digits, `-` and `_` only.
@@ -103,6 +110,7 @@ pub fn alpha_dash() -> Rule {
     text_rule("alpha_dash".into(), "alpha_dash", |s| {
         !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     })
+    .documented([RuleDoc::Pattern("^[A-Za-z0-9_-]+$".to_string())])
 }
 
 #[cfg(test)]

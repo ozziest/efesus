@@ -61,6 +61,11 @@ impl Rules {
         self.fields.iter().filter(|(_, rules)| rules.iter().any(|r| r.key() == "required")).map(|(c, _)| *c).collect()
     }
 
+    /// The rules of one column, in order (for OpenAPI).
+    pub(crate) fn of(&self, column: Column) -> &[Rule] {
+        self.fields.iter().find(|(c, _)| *c == column).map(|(_, rules)| rules.as_slice()).unwrap_or(&[])
+    }
+
     /// Other columns that rules read (`same(..)`, `different(..)`).
     pub(crate) fn read_columns(&self) -> Vec<Column> {
         self.fields.iter().flat_map(|(_, rules)| rules.iter().flat_map(|r| r.columns().to_vec())).collect()

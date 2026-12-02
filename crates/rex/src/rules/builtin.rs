@@ -6,6 +6,7 @@ use std::cmp::Ordering;
 use serde_json::Value;
 
 use super::Rule;
+use super::doc::{JsonType, RuleDoc};
 use crate::i18n::Message;
 use crate::record::Record;
 
@@ -25,6 +26,7 @@ pub fn required() -> Rule {
         if empty { Err(fail("required", field)) } else { Ok(()) }
     })
     .on_missing()
+    .documented([RuleDoc::Required])
 }
 
 pub fn string() -> Rule {
@@ -35,24 +37,28 @@ pub fn string() -> Rule {
             if value.is_string() { Ok(()) } else { Err(fail("string", field)) }
         },
     )
+    .documented([RuleDoc::Type(JsonType::String)])
 }
 
 pub fn integer() -> Rule {
     Rule::with_message("integer".into(), "integer", |field, value, _| {
         if value.is_i64() || value.is_u64() { Ok(()) } else { Err(fail("integer", field)) }
     })
+    .documented([RuleDoc::Type(JsonType::Integer)])
 }
 
 pub fn numeric() -> Rule {
     Rule::with_message("numeric".into(), "numeric", |field, value, _| {
         if value.is_number() { Ok(()) } else { Err(fail("numeric", field)) }
     })
+    .documented([RuleDoc::Type(JsonType::Number)])
 }
 
 pub fn boolean() -> Rule {
     Rule::with_message("boolean".into(), "boolean", |field, value, _| {
         if value.is_boolean() { Ok(()) } else { Err(fail("boolean", field)) }
     })
+    .documented([RuleDoc::Type(JsonType::Boolean)])
 }
 
 /// A simple address check: one `@`, a non-empty local part, a dotted domain, no spaces.
@@ -72,6 +78,7 @@ pub fn email() -> Rule {
         });
         if valid { Ok(()) } else { Err(fail("email", field)) }
     })
+    .documented([RuleDoc::Format("email")])
 }
 
 /// Strings: at least `n` characters. Numbers: at least `n`. Arrays: at least `n` items.
@@ -82,6 +89,7 @@ pub fn min(n: i64) -> Rule {
         Some((Kind::Items, Ordering::Less)) => Err(fail("min.items", field).with("n", n)),
         _ => Ok(()),
     })
+    .documented([RuleDoc::Min(n)])
 }
 
 /// Strings: at most `n` characters. Numbers: at most `n`. Arrays: at most `n` items.
@@ -92,6 +100,7 @@ pub fn max(n: i64) -> Rule {
         Some((Kind::Items, Ordering::Greater)) => Err(fail("max.items", field).with("n", n)),
         _ => Ok(()),
     })
+    .documented([RuleDoc::Max(n)])
 }
 
 /// `min(low)` and `max(high)` together, with one message.
@@ -101,12 +110,14 @@ pub fn between(low: i64, high: i64) -> Rule {
         let above = matches!(measure(value, high), Some((_, Ordering::Greater)));
         if below || above { Err(fail("between", field).with("low", low).with("high", high)) } else { Ok(()) }
     })
+    .documented([RuleDoc::Min(low), RuleDoc::Max(high)])
 }
 
 /// The value must equal one of `allowed`: `in_list(["admin", "user"])`.
 pub fn in_list<V: Into<Value>>(allowed: impl IntoIterator<Item = V>) -> Rule {
     let allowed: Vec<Value> = allowed.into_iter().map(Into::into).collect();
     let name = format!("in_list({})", allowed.iter().map(Value::to_string).collect::<Vec<_>>().join(", "));
+    let doc = RuleDoc::OneOf(allowed.clone());
     Rule::with_message(
         name,
         "in_list",
@@ -114,6 +125,7 @@ pub fn in_list<V: Into<Value>>(allowed: impl IntoIterator<Item = V>) -> Rule {
             if allowed.contains(value) { Ok(()) } else { Err(fail("in_list", field)) }
         },
     )
+    .documented([doc])
 }
 
 /// A project-specific rule: `custom("slug", |value, _record| ...)`. Return `Err(message)`; the
