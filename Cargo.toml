@@ -6,9 +6,10 @@ members = ["crates/efesus", "crates/efesus-cli", "crates/efesus-docs", "golden"]
 edition = "2024"
 version = "0.0.1"
 license = "MIT"
+repository = "https://github.com/ozziest/efesus"
 
 [workspace.dependencies]
-efesus = { path = "crates/efesus" }
+efesus = { path = "crates/efesus", version = "0.0.1" }
 axum = "0.8.9"
 multer = "3"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }

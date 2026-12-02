@@ -4,6 +4,10 @@ description = "The `efesus` command: schema codegen and route listing for Efesus
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["rest", "api", "codegen", "cli", "database"]
+categories = ["command-line-utilities", "web-programming::http-server", "development-tools"]
 
 [[bin]]
 name = "efesus"

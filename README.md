@@ -135,7 +135,7 @@ website come from the golden project, so they compile with it.
 You need stable Rust and Docker; Docker runs PostgreSQL for the tests.
 
 ```bash
-git clone <this repo> && cd efesus-api
+git clone https://github.com/ozziest/efesus && cd efesus
 docker compose up -d                 # PostgreSQL on port 55432
 cargo test --workspace               # runs every test on SQLite and PostgreSQL
 

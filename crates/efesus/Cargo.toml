@@ -4,6 +4,10 @@ description = "Efesus: an explicit, composable REST API framework on top of your
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["rest", "api", "framework", "web", "database"]
+categories = ["web-programming::http-server", "database"]
 
 [dependencies]
 axum.workspace = true
