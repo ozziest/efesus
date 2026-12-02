@@ -5,7 +5,8 @@ written out in the code; nothing is discovered or derived. This file is the cano
 writing Rex code. When this file and your memory disagree, **this file wins**. Copy the patterns
 in `golden/`, the reference project.
 
-Status: MVP. Only the features listed here exist. Section 13 lists what does **not** exist yet.
+Status: early, not production-ready. Only the features listed here exist. Section 13 lists what
+does **not** exist yet.
 Do not invent methods.
 
 ---
@@ -963,8 +964,13 @@ These are planned but not built:
 
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
-- **Other:** a docs UI (Swagger/Scalar/Redoc), cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
-  and a published crate (use `rex new --rex-path`).
+- **Other:**
+  - a docs UI (Swagger/Scalar/Redoc)
+  - cache
+  - a shared (Redis) rate limit store
+  - raw SQL (`ctx.db.raw(..)`)
+  - MySQL
+  - a published crate (use `rex new --rex-path`)
 
 Rex has no built-in auth. Write a middleware (section 7.7).
 
