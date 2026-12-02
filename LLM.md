@@ -67,6 +67,7 @@ rex schema pull                            # writes src/schema/*.rs from the liv
 cargo run -- rex routes                    # list routes
 cargo run -- rex routes --explain "POST /api/v1/users"   # steps of one route
 cargo run -- rex routes --json             # machine-readable
+cargo run -- rex openapi > openapi.json    # the OpenAPI 3.1 document, without serving
 cargo test                                 # each integration test runs on SQLite and Postgres
 ```
 
@@ -170,6 +171,9 @@ What the document contains:
   - Path parameters are typed by their column, and `Accept-Language` is listed when the version has several languages.
 - **Names.** Shapes live in `components/schemas` under names that describe them (`users.without_email`, `posts.with_author`, `v1.users.insert.body`). The names do not change when routes move. Names in your `openapi_base` are never taken.
 - **Not generated.** Custom routes appear as `Custom endpoint (<handler>)`. Hooks and middlewares are your code, so 401/403/429 and the types of map extras are not generated.
+
+The document is generated at build even without `.openapi(path)`: `app.openapi()` returns it
+and `cargo run -- rex openapi` prints it (for client generators, or a CI diff of the API).
 
 There is no docs UI. Serve one yourself from the JSON if you need it.
 

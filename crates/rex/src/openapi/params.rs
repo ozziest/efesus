@@ -95,16 +95,10 @@ pub(crate) fn query(
         FieldsRule::Closed => None,
     };
     if let Some(columns) = columns {
-        add(
-            "fields",
-            "Comma-separated columns to return; `*` or empty: every column.".into(),
-            list(names(&columns).into_iter().map(Value::from).collect(), false),
-        );
+        add("fields", "Comma-separated columns to return; `*` alone: every column.".into(), fields(&columns));
     }
     if !rules.sort_by.is_empty() {
-        let values: Vec<Value> =
-            rules.sort_by.iter().flat_map(|c| [Value::from(c.name), Value::from(format!("-{}", c.name))]).collect();
-        add("sort", sort_description(rules, table), list(values, true));
+        add("sort", sort_description(rules, table), sort(&rules.sort_by));
     }
     if let Some(filters) = &rules.filters {
         let reference = components.add_with(&format!("{name}.filter"), |me| filter::schema(filters, me));
@@ -145,6 +139,32 @@ fn list(values: Vec<Value>, unique: bool) -> Value {
     schema
 }
 
+/// The allowed columns, or `*` alone.
+fn fields(columns: &[Column]) -> Value {
+    let mut values: Vec<Value> = names(columns).into_iter().map(Value::from).collect();
+    values.push(Value::from("*"));
+    let mut schema = list(values, false);
+    schema["if"] = json!({ "contains": { "const": "*" } });
+    schema["then"] = json!({ "maxItems": 1 });
+    schema
+}
+
+/// `name`, `-name` or `+name` per allowed column, each column at most once (`name,-name` is a
+/// 400 too).
+fn sort(columns: &[Column]) -> Value {
+    let forms = |c: &Column| {
+        vec![Value::from(c.name), Value::from(format!("-{}", c.name)), Value::from(format!("+{}", c.name))]
+    };
+    let values: Vec<Value> = columns.iter().flat_map(forms).collect();
+    let once: Vec<Value> = columns
+        .iter()
+        .map(|c| json!({ "contains": { "enum": forms(c) }, "minContains": 0, "maxContains": 1 }))
+        .collect();
+    let mut schema = list(values, false);
+    schema["allOf"] = Value::Array(once);
+    schema
+}
+
 fn sort_description(rules: &QueryRules, table: &Table) -> String {
     let default = if rules.default_sort.is_empty() {
         "the primary key".to_string()
@@ -167,21 +187,39 @@ fn sort_description(rules: &QueryRules, table: &Table) -> String {
 }
 
 /// `?with=`: a list of names when no include takes fields or children, otherwise the
-/// `name{field,child{..}}` form, described.
+/// `name{field,child{..}}` form as a pattern built from the include tree (the tree is finite,
+/// so the pattern is exact; only "each relation once" is left to the description).
 fn with(includes: &[Include]) -> (String, Value) {
     let flat = includes.iter().all(|i| i.fields.is_none() && i.children.is_empty());
     let names: Vec<Value> = includes.iter().map(|i| Value::from(i.name())).collect();
     if flat {
-        return ("Comma-separated related rows to add.".into(), list(names, true));
+        return ("Comma-separated related rows to add, each once.".into(), list(names, true));
     }
     let tree = includes.iter().map(describe_include).collect::<Vec<_>>().join("; ");
     (
         format!(
             "Related rows to add: `name`, or `name{{field,child{{..}}}}` to pick fields and nested \
-             relations (`,` or `|` between items). Allowed: {tree}."
+             relations (`,` or `|` between items, each relation once). Allowed: {tree}."
         ),
-        json!({ "type": "string", "pattern": "^[A-Za-z0-9_,|{} ]*$" }),
+        json!({ "type": "string", "pattern": format!("^{}$", items_pattern(includes, &[])) }),
     )
+}
+
+/// Separators around and between items, as `include::parse_with` reads them.
+fn items_pattern(includes: &[Include], fields: &[Column]) -> String {
+    let mut alternatives: Vec<String> = includes.iter().map(item_pattern).collect();
+    alternatives.extend(fields.iter().map(|c| c.name.to_string()));
+    if alternatives.is_empty() {
+        return "[ ,|]*".to_string();
+    }
+    let item = format!("(?:{})", alternatives.join("|"));
+    format!("[ ,|]*(?:{item}(?:[ ,|]+{item})*)?[ ,|]*")
+}
+
+/// `author`, or `author{..}` with its allowed fields and children inside.
+fn item_pattern(include: &Include) -> String {
+    let fields = include.fields.as_deref().unwrap_or(&[]);
+    format!("{}(?:\\{{{}\\}})?", include.name(), items_pattern(&include.children, fields))
 }
 
 /// `author (fields: id, name; with: role (..))`

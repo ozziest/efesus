@@ -1,13 +1,22 @@
 //! `cargo run -- rex <command>`: the app prints facts about itself and exits.
+//!
+//! - `rex routes [--explain "<METHOD> <path>"] [--json]`: the routes and their steps.
+//! - `rex openapi`: the OpenAPI 3.1 document (pretty JSON), e.g. `> openapi.json` for client
+//!   generators or a CI diff. Nothing is served.
 
 use super::explain::RouteInfo;
 
-const USAGE: &str = "usage: rex routes [--explain \"<METHOD> <path>\"] [--json]";
+const USAGE: &str = "usage: rex routes [--explain \"<METHOD> <path>\"] [--json] | rex openapi";
 
 /// `args` are the arguments after `rex`.
-pub(crate) fn run(routes: &[RouteInfo], args: &[String]) -> Result<String, String> {
-    if args.first().map(String::as_str) != Some("routes") {
-        return Err(USAGE.to_string());
+pub(crate) fn run(routes: &[RouteInfo], openapi: &serde_json::Value, args: &[String]) -> Result<String, String> {
+    match args.first().map(String::as_str) {
+        Some("routes") => {}
+        Some("openapi") if args.len() == 1 => {
+            return serde_json::to_string_pretty(openapi).map_err(|e| format!("cannot write the document: {e}"));
+        }
+        Some("openapi") => return Err(format!("`rex openapi` takes no arguments. {USAGE}")),
+        _ => return Err(USAGE.to_string()),
     }
     let mut json = false;
     let mut explain: Option<&str> = None;
@@ -76,6 +85,10 @@ mod tests {
         }
     }
 
+    fn run(routes: &[RouteInfo], args: &[String]) -> Result<String, String> {
+        super::run(routes, &serde_json::json!({ "openapi": "3.1.0" }), args)
+    }
+
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
     }
@@ -94,5 +107,12 @@ mod tests {
         assert!(run(&routes, &args(&["routes", "--explain", "GET /nope"])).is_err());
         assert!(run(&routes, &args(&["oops"])).is_err());
         assert!(run(&routes, &args(&["routes", "--explain"])).is_err());
+    }
+
+    #[test]
+    fn prints_the_openapi_document() {
+        let printed = run(&[route()], &args(&["openapi"])).unwrap_or_default();
+        assert_eq!(printed, "{\n  \"openapi\": \"3.1.0\"\n}");
+        assert!(run(&[route()], &args(&["openapi", "--json"])).is_err());
     }
 }

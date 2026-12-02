@@ -120,9 +120,10 @@ impl<S: Send + Sync + 'static> App<S> {
         for route in self.routes {
             assembly.app_route(route);
         }
+        // Always generated (once, here), so `rex openapi` can print it without serving it.
+        let openapi = crate::openapi::document(&assembly.routes, self.openapi_base.as_ref());
         if let Some(path) = self.openapi {
-            let doc = crate::openapi::document(&assembly.routes, self.openapi_base.as_ref());
-            assembly.app_route(CustomRoute::rex_json(path, "rex::openapi", doc));
+            assembly.app_route(CustomRoute::rex_json(path, "rex::openapi", openapi.clone()));
         }
         if let Some(path) = self.routes_endpoint {
             let mut list: Vec<String> = assembly.routes.iter().map(|r| format!("{} {}", r.method, r.path)).collect();
@@ -145,6 +146,6 @@ impl<S: Send + Sync + 'static> App<S> {
             return Err(BuildErrors(errors));
         }
         let runtime = Runtime { db: self.db, state: Arc::new(self.state), config: self.config, layers: self.layers };
-        Ok(BuiltApp::new(routes, runtime))
+        Ok(BuiltApp::new(routes, runtime, openapi))
     }
 }

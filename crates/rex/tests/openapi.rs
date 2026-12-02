@@ -1,6 +1,8 @@
 //! OpenAPI 3.1 and the route list, generated from the builders. On both backends.
 
 mod common;
+#[path = "common/openapi_check.rs"]
+mod openapi_check;
 
 use common::schema::relations::{POST_AUTHOR, POST_COMMENTS};
 use common::schema::{comments, ddl, posts, users};
@@ -171,9 +173,9 @@ async fn responses_and_query_parameters_say_exactly_what_is_allowed() {
             json!({ "type": "integer", "minimum": 1, "maximum": 50, "default": 10 })
         );
         let fields = param(list, "fields");
-        assert_eq!(fields["schema"]["items"]["enum"], json!(["id", "name"]));
+        assert_eq!(fields["schema"]["items"]["enum"], json!(["id", "name", "*"]));
         assert_eq!((&fields["style"], &fields["explode"]), (&json!("form"), &json!(false)));
-        assert_eq!(param(list, "sort")["schema"]["items"]["enum"], json!(["name", "-name"]));
+        assert_eq!(param(list, "sort")["schema"]["items"]["enum"], json!(["name", "-name", "+name"]));
         let q = deref(&doc, &param(list, "q")["content"]["application/json"]["schema"]);
         let keys = &q["oneOf"][0]["patternProperties"];
         assert_eq!(keys["^(\\$(or|and)\\.)?age\\.\\$gt$"], json!({ "type": "integer", "format": "int32" }));
@@ -241,4 +243,177 @@ async fn the_route_list_and_nothing_unless_asked() {
         t
     })
     .await;
+}
+
+#[tokio::test]
+async fn the_document_is_valid_openapi_3_1() {
+    each_backend(ddl, |t| async move {
+        let doc = app(&t, true).get("/openapi.json").await.body;
+        let errors = openapi_check::openapi_errors(&doc);
+        assert!(errors.is_empty(), "[{}] {errors:#?}", t.name);
+
+        let mut broken = doc.clone();
+        broken["paths"]["/api/v1/users"]["get"]["responses"]["200"] = json!({ "content": {} });
+        assert!(
+            !openapi_check::openapi_errors(&broken).is_empty(),
+            "the check can fail: a response needs a description"
+        );
+        t
+    })
+    .await;
+}
+
+/// A body is valid by the document exactly when the server takes it (the reference check,
+/// which needs the database, aside).
+#[tokio::test]
+async fn bodies_the_document_allows_are_the_bodies_the_server_takes() {
+    each_backend(ddl, |t| async move {
+        let client = app(&t, true);
+        let doc = client.get("/openapi.json").await.body;
+        let email = "ada@example.com";
+        let cases = [
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Ada", "age": 30 })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Ada", "age": null })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Ada", "is_admin": true })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": "nope", "name": "Ada" })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Al" })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Ada", "age": 12 })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "Ada", "age": 30.5 })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email, "name": "x".repeat(51) })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({ "email": email })),
+            ("POST", "/api/v1/users", "/api/v1/users", json!({})),
+            ("PATCH", "/api/v1/users/{id}", "/api/v1/users/1", json!({ "name": "Bob" })),
+            ("PATCH", "/api/v1/users/{id}", "/api/v1/users/1", json!({ "name": "Bob", "age": 3 })),
+            ("PATCH", "/api/v1/users/{id}", "/api/v1/users/1", json!({ "name": null })),
+            ("POST", "/api/v1/posts", "/api/v1/posts", json!({ "title": "Hello", "user_id": 1 })),
+            ("POST", "/api/v1/posts", "/api/v1/posts", json!({ "title": "Hello", "user_id": "1" })),
+            ("POST", "/api/v1/posts", "/api/v1/posts", json!({ "title": null })),
+        ];
+        for (method, template, path, body) in cases {
+            let misfits = openapi_check::misfits(&doc, openapi_check::body_schema(&doc, method, template), &body);
+            let r = call(&client, method, path, Some(body.clone())).await;
+            assert_eq!(
+                misfits.is_empty(),
+                r.status < 400,
+                "[{}] {method} {path} {body}: document says {misfits:?}, server says {} {}",
+                t.name,
+                r.status,
+                r.text
+            );
+            check_response(&doc, method, template, r.status, &r.body, t.name);
+        }
+        t
+    })
+    .await;
+}
+
+/// A query parameter is valid by the document exactly when the server takes it.
+#[tokio::test]
+async fn parameters_the_document_allows_are_the_parameters_the_server_takes() {
+    each_backend(ddl, |t| async move {
+        let client = app(&t, true);
+        let doc = client.get("/openapi.json").await.body;
+        client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada", "age": 30 })).await;
+        client.post("/api/v1/posts", json!({ "title": "Hi", "user_id": 1 })).await;
+        let cases = [
+            ("/api/v1/users", "sort", "name"),
+            ("/api/v1/users", "sort", "-name"),
+            ("/api/v1/users", "sort", "age"),
+            ("/api/v1/users", "sort", "name,-name"),
+            ("/api/v1/users", "sort", "+name"),
+            ("/api/v1/users", "fields", "id,name"),
+            ("/api/v1/users", "fields", "email"),
+            ("/api/v1/users", "fields", "*"),
+            ("/api/v1/users", "fields", "id,*"),
+            ("/api/v1/users", "per_page", "50"),
+            ("/api/v1/users", "per_page", "51"),
+            ("/api/v1/users", "per_page", "0"),
+            ("/api/v1/users", "q", r#"{"age.$gt":18}"#),
+            ("/api/v1/users", "q", r#"[{"age":30},{"$or.age.$lt":20}]"#),
+            ("/api/v1/users", "q", r#"{"age.$like":"3*"}"#),
+            ("/api/v1/users", "q", r#"{"name":"Ada"}"#),
+            ("/api/v1/users", "q", r#"{"age":"30"}"#),
+            ("/api/v1/users", "q", r#"{"age":null}"#),
+            ("/api/v1/users", "trashed", "true"),
+            ("/api/v1/posts", "with", "author"),
+            ("/api/v1/posts", "with", "comments"),
+            ("/api/v1/posts", "with", "author,author"),
+            ("/api/v1/posts/{id}", "with", "comments{body}"),
+            ("/api/v1/posts/{id}", "with", "comments{id}"),
+            ("/api/v1/posts/{id}", "with", "author, comments{ body }"),
+            ("/api/v1/posts/{id}", "with", "comments{body|nope}"),
+            ("/api/v1/posts/{id}", "with", "author{name}"),
+            ("/api/v1/posts/{id}", "with", "comments{body"),
+        ];
+        for (path, name, raw) in cases {
+            let fits = openapi_check::param_fits(&doc, "GET", path, name, raw);
+            let query: String = url_encode(raw);
+            let r = client.get(&format!("{}?{name}={query}", path.replace("{id}", "1"))).await;
+            assert_eq!(fits, r.status < 400, "[{}] {path}?{name}={raw}: server says {} {}", t.name, r.status, r.text);
+            check_response(&doc, "GET", path, r.status, &r.body, t.name);
+        }
+        t
+    })
+    .await;
+}
+
+/// Every response the server sends is documented, and fits its schema.
+#[tokio::test]
+async fn responses_fit_the_document() {
+    each_backend(ddl, |t| async move {
+        let client = app(&t, true);
+        let doc = client.get("/openapi.json").await.body;
+        let r = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
+        check_response(&doc, "POST", "/api/v1/users", r.status, &r.body, t.name);
+        let calls = [
+            ("GET", "/api/v1/users", "/api/v1/users"),
+            ("GET", "/api/v1/users/{id}", "/api/v1/users/1"),
+            ("GET", "/api/v1/users/{id}", "/api/v1/users/999"),
+            ("GET", "/api/v1/users/{id}", "/api/v1/users/abc"),
+            ("POST", "/api/v1/posts", "/api/v1/posts"),
+            ("GET", "/api/v1/posts/{id}", "/api/v1/posts/1?with=author,comments{body}"),
+            ("GET", "/api/v1/posts", "/api/v1/posts?with=author"),
+            ("POST", "/api/v1/posts/{post_id}/comments", "/api/v1/posts/1/comments"),
+            ("POST", "/api/v1/posts/{post_id}/comments", "/api/v1/posts/999/comments"),
+            ("GET", "/api/v1/posts/{post_id}/comments/all", "/api/v1/posts/1/comments/all"),
+            ("DELETE", "/api/v1/posts/{id}", "/api/v1/posts/1"),
+            ("GET", "/api/v1/posts/{id}", "/api/v1/posts/1"),
+        ];
+        for (method, template, path) in calls {
+            let body = match (method, template) {
+                ("POST", "/api/v1/posts") => Some(json!({ "title": "Hi", "user_id": 1 })),
+                ("POST", _) => Some(json!({ "body": "Nice" })),
+                _ => None,
+            };
+            let r = call(&client, method, path, body).await;
+            check_response(&doc, method, template, r.status, &r.body, t.name);
+        }
+        t
+    })
+    .await;
+}
+
+fn check_response(doc: &Value, method: &str, template: &str, status: u16, body: &Value, backend: &str) {
+    let schema = openapi_check::response_schema(doc, method, template, status)
+        .unwrap_or_else(|| panic!("[{backend}] {method} {template}: status {status} is not documented ({body})"));
+    if schema.is_null() {
+        return; // no body (204)
+    }
+    let misfits = openapi_check::misfits(doc, schema, body);
+    assert!(misfits.is_empty(), "[{backend}] {method} {template} {status}: {misfits:?}\n{body}");
+}
+
+async fn call(client: &TestClient, method: &str, path: &str, body: Option<Value>) -> rex::testing::TestResponse {
+    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let method = rex::http::Method::from_bytes(method.as_bytes()).unwrap_or(rex::http::Method::GET);
+    client.send_raw(method, path, body).await
+}
+
+fn url_encode(raw: &str) -> String {
+    raw.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b',' => (b as char).to_string(),
+            other => format!("%{other:02X}"),
+        })
+        .collect()
 }

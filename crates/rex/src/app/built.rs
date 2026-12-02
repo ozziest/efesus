@@ -21,11 +21,18 @@ pub(crate) struct Runtime<S> {
 pub struct BuiltApp<S> {
     routes: Vec<Arc<Route<S>>>,
     runtime: Arc<Runtime<S>>,
+    openapi: serde_json::Value,
 }
 
 impl<S: Send + Sync + 'static> BuiltApp<S> {
-    pub(crate) fn new(routes: Vec<Route<S>>, runtime: Runtime<S>) -> Self {
-        Self { routes: routes.into_iter().map(Arc::new).collect(), runtime: Arc::new(runtime) }
+    pub(crate) fn new(routes: Vec<Route<S>>, runtime: Runtime<S>, openapi: serde_json::Value) -> Self {
+        Self { routes: routes.into_iter().map(Arc::new).collect(), runtime: Arc::new(runtime), openapi }
+    }
+
+    /// The OpenAPI 3.1 document of the app's routes (with `App::openapi_base`), generated at
+    /// build whether or not `App::openapi(path)` serves it. `cargo run -- rex openapi` prints it.
+    pub fn openapi(&self) -> &serde_json::Value {
+        &self.openapi
     }
 
     /// Every route with the steps it runs on success (what `rex routes --explain` prints).
@@ -75,12 +82,12 @@ impl<S: Send + Sync + 'static> BuiltApp<S> {
         Ok(())
     }
 
-    /// `cargo run -- rex routes [--explain "<METHOD> <path>"] [--json]` prints routes and exits;
-    /// any other invocation serves.
+    /// `cargo run -- rex routes [--explain "<METHOD> <path>"] [--json]` prints routes and
+    /// `cargo run -- rex openapi` the OpenAPI document, then exits; any other invocation serves.
     pub async fn run(self) -> Result<(), Error> {
         let args: Vec<String> = std::env::args().skip(1).collect();
         if args.first().map(String::as_str) == Some("rex") {
-            let output = cli::run(&self.routes(), &args[1..]).map_err(Error::Config)?;
+            let output = cli::run(&self.routes(), &self.openapi, &args[1..]).map_err(Error::Config)?;
             println!("{output}");
             return Ok(());
         }
