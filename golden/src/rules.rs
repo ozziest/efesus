@@ -3,7 +3,7 @@
 use rex::prelude::*;
 use rex::rules::{between, email, integer, max, min, required};
 
-use crate::schema::{posts, users};
+use crate::schema::{posts, tags, users};
 
 pub fn user() -> Rules {
     user_update().field(users::EMAIL, [required(), email(), max(255)])
@@ -21,4 +21,8 @@ pub fn post() -> Rules {
 /// Creating a post also needs its author.
 pub fn new_post() -> Rules {
     post().field(posts::USER_ID, [required(), integer()])
+}
+
+pub fn tag() -> Rules {
+    Rules::new().field(tags::NAME, [required(), min(2), max(50)])
 }

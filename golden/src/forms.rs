@@ -3,7 +3,7 @@
 use rex::prelude::*;
 
 use crate::rules;
-use crate::schema::{posts, users};
+use crate::schema::{posts, tags, users};
 
 pub fn new_user() -> Form {
     Form::new().fillable([users::EMAIL, users::NAME, users::AGE]).validate(rules::user())
@@ -24,4 +24,8 @@ pub fn user_post() -> Form {
 
 pub fn post_update() -> Form {
     Form::new().fillable([posts::TITLE, posts::BODY, posts::PUBLISHED]).validate(rules::post())
+}
+
+pub fn tag() -> Form {
+    Form::new().fillable([tags::NAME]).validate(rules::tag())
 }

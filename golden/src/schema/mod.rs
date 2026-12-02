@@ -3,4 +3,6 @@
 #[rustfmt::skip]
 pub mod posts;
 #[rustfmt::skip]
+pub mod tags;
+#[rustfmt::skip]
 pub mod users;

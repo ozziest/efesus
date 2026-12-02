@@ -136,3 +136,19 @@ async fn a_post_can_bring_its_author() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn tags_are_a_one_line_crud() {
+    each_backend(|env| async move {
+        let r = env.client.post("/api/v1/tags", json!({ "name": "rust" })).await;
+        assert_eq!(r.status, 201, "[{}] {}", env.backend, r.text);
+        let id = r.body["id"].as_i64().unwrap_or_default();
+        let path = format!("/api/v1/tags/{id}");
+        assert_eq!(env.client.patch(&path, json!({ "name": "rustlang" })).await.body["name"], "rustlang");
+        assert_eq!(env.client.get("/api/v1/tags").await.body["pagination"]["total"], 1);
+        assert_eq!(env.client.post("/api/v1/tags", json!({ "name": "x" })).await.status, 400, "rules apply");
+        assert_eq!(env.client.delete(&path).await.status, 401, "the preset's delete is admin-only");
+        assert_eq!(env.admin.delete(&path).await.status, 204);
+    })
+    .await;
+}

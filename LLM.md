@@ -288,7 +288,13 @@ pub fn standard_list() -> Paginate { paginate().per_page(PerPage { default: 10, 
 pub fn transactional<E: Endpoint>(endpoint: E) -> E { endpoint.transaction() }   // works on every type
 
 .add(presets::standard_list().per_page(PerPage { default: 20, min: 1, max: 50 }))   // override
+
+// a whole resource (golden/src/presets.rs): insert, list, show, update, patch, admin-only delete
+pub fn crud(path: &'static str, table: &'static Table, form: Form) -> Resource { .. }
+pub fn resource() -> Resource { presets::crud("tags", &tags::TABLE, forms::tag()) }
 ```
+
+Presets belong to your project, not to Rex. Read the preset's body to see what it does.
 
 `.transaction()`, `.middleware()` and `.after_commit_event()` come from the `rex::Endpoint`
 trait, which is in `rex::prelude`.

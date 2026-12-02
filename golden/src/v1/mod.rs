@@ -2,6 +2,7 @@
 
 mod hooks;
 mod posts;
+mod tags;
 mod user_posts;
 mod users;
 
@@ -13,4 +14,5 @@ pub fn version() -> Version {
         .resource(users::resource())
         .resource(posts::resource())
         .resource(user_posts::resource())
+        .resource(tags::resource())
 }

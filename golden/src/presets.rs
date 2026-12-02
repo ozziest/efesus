@@ -4,7 +4,8 @@
 use rex::Endpoint;
 use rex::prelude::*;
 
-use crate::app::Paginate;
+use crate::app::{Paginate, Resource};
+use crate::middlewares;
 
 /// The project's list endpoint: 10 per page by default, up to 100.
 pub fn standard_list() -> Paginate {
@@ -14,4 +15,16 @@ pub fn standard_list() -> Paginate {
 /// Works on every endpoint type (`E: Endpoint`).
 pub fn transactional<E: Endpoint>(endpoint: E) -> E {
     endpoint.transaction()
+}
+
+/// A whole resource in one call: insert, list, show, update, patch and an admin-only delete, with
+/// one form. Plain code: copy and change it when a table needs more.
+pub fn crud(path: &'static str, table: &'static Table, form: Form) -> Resource {
+    Resource::new(path, table)
+        .add(insert().form(form.clone()))
+        .add(standard_list())
+        .add(show())
+        .add(update().form(form.clone()))
+        .add(patch().form(form))
+        .add(delete().middleware(middlewares::require_admin))
 }
