@@ -69,8 +69,13 @@ cargo run -- rex routes --json             # machine-readable
 cargo test                                 # each integration test runs on SQLite and Postgres
 ```
 
-`rex` (crate `rex-cli`): `rex schema pull`, `rex schema check` (exits 1 on drift; for CI), and
-`rex routes ..` (runs `cargo run -- rex routes ..`).
+`rex` (crate `rex-cli`):
+
+- `rex schema pull` writes `src/schema`.
+- `rex schema check` exits 1 on drift (for CI).
+- `rex relations suggest` prints `Relation` drafts from the database's foreign keys. It writes
+  nothing: copy what you need into `src/relations.rs` and fix the names.
+- `rex routes ..` runs `cargo run -- rex routes ..`.
 
 ---
 
@@ -950,7 +955,7 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Other:** a docs UI (Swagger/Scalar/Redoc), cache, a shared (Redis) rate limit store, `ctx.db.raw(..)`,
-  `rex new` and `rex relations suggest`.
+  `rex new`.
 
 Rex has no built-in auth. Write a middleware (section 7.7).
 

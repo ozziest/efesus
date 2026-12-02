@@ -80,7 +80,7 @@ fn table_file(table: &TableDef) -> Result<String, Vec<String>> {
 }
 
 /// Rust keywords become raw identifiers (`r#type`); the file is still `type.rs`.
-fn module_name(table: &str) -> String {
+pub(crate) fn module_name(table: &str) -> String {
     const KEYWORDS: &[&str] = &[
         "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "do", "dyn", "else", "enum",
         "extern", "false", "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match", "mod",

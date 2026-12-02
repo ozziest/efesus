@@ -5,3 +5,4 @@ pub mod codegen;
 pub mod commands;
 pub mod config;
 pub mod introspect;
+pub mod relations;

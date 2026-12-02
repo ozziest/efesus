@@ -1,12 +1,14 @@
 //! Reads tables and columns from a live database. Type mapping is strict: an unknown or unsafe
 //! type is an error that names the column, never a guess.
 
+mod foreign_keys;
 mod postgres;
 mod sqlite;
 mod types;
 
 use rex::schema::ColumnType;
 
+pub use foreign_keys::{ForeignKey, read_foreign_keys};
 pub use types::{pg_type, sqlite_type};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

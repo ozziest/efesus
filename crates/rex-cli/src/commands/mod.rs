@@ -2,10 +2,12 @@
 
 mod check;
 mod pull;
+mod relations;
 mod routes;
 
 pub use check::check;
 pub use pull::pull;
+pub use relations::relations_suggest;
 pub use routes::routes;
 
 use crate::config::Config;
