@@ -3,6 +3,7 @@ use axum::http::Method;
 use crate::context::{EndpointInfo, EndpointKind, RequestCtx};
 use crate::endpoints::EndpointDef;
 use crate::hooks::Slot;
+use crate::i18n::Languages;
 use crate::parents::Parent;
 
 /// One built route: method + path pattern + the endpoint config its handler reads.
@@ -15,6 +16,8 @@ pub(crate) struct Route<S> {
     pub resource: &'static str,
     /// `None` for custom routes outside a resource.
     pub info: Option<EndpointInfo>,
+    /// The version's languages (English for `App::route`).
+    pub languages: Languages,
     /// Resource middlewares, then the endpoint's own.
     pub middleware: Slot<RequestCtx<S>>,
     pub endpoint: EndpointDef<S>,

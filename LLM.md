@@ -504,7 +504,7 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 These are the common fields:
 
 - `ctx.req`: `param(name)`, `query_param(name)`, `header(name)`, `bearer_token()`, `body()`,
-  `method()`, `path()`, `extension::<T>()` and `insert_extension(value)`.
+  `method()`, `path()`, `language()`, `extension::<T>()` and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
 - `ctx.endpoint`: `version`, `resource`, `kind` (`EndpointKind::Insert`, `Paginate`, `ListAll`,
@@ -699,6 +699,29 @@ insert().form(forms::new_post()).check_references([POST_AUTHOR])   // also on up
 - The check does not know about soft delete: a soft-deleted row still counts as existing.
 - A relation creates no route and runs no query by itself.
 
+### 8.2 Languages
+
+```rust
+Version::new("v1").languages(["en", "tr"], "en")     // supported, default; Rex has en, tr, de
+
+Rules::new()
+    .field(users::EMAIL, [required(), email()])
+    .message(users::EMAIL, "email", Messages::new().en("Use a real address.").tr("Gerçek bir adres girin."))
+```
+
+- The request language is chosen from `Accept-Language` among the supported tags, using the Axe
+  API algorithm: q values, exact tag before base language, otherwise the default. It is
+  `ctx.req.language()`. Every JSON response has `Content-Language`.
+- Translated: rule messages, column type errors, `reject_unknown` and `check_references`
+  messages. Not translated: Rex's system errors (`q` errors, 404s and so on) and your data.
+- Without `.languages(..)` a version is English only. A language Rex has no messages for, or a
+  default that is not in the list, is `REX-E060`.
+- `.message(column, rule, Messages)` replaces one rule's text, per language: exact tag, then base
+  language, then `en`. The rule key is `required`, `email`, `min`, `max`, `between`, `in_list`,
+  ... or a custom rule's name. Placeholders `{field}`, `{n}`, `{low}` and `{high}` work.
+- A custom rule's `Err(text)` is shown as written in every language; translate it with
+  `.message(..)`.
+
 ## 9. Pagination
 
 `GET /api/v1/users?page=2&per_page=20`
@@ -819,6 +842,7 @@ paginate()
 | REX-E022 | related filter on a has_many relation |
 | REX-E023 | `check_references` got a has_many relation |
 | REX-E030 | duplicate or conflicting route |
+| REX-E060 | a language without Rex messages, or a default outside the list |
 
 ## 11. Transactions
 
@@ -855,7 +879,7 @@ These are planned but not built:
 - **Endpoints:** `search`, `upsert`.
 - **Includes:** hooks on includes (`Include::before_query_hook`).
 - **Bodies:** multipart (file upload).
-- **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
+- **Other:** OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
   `rex new` and `rex relations suggest`.
 
 Rex has no built-in auth. Write a middleware (section 7.7).

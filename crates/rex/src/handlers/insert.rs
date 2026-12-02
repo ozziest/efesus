@@ -32,7 +32,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
     let mut form = form::pick(&ctx.req, &cfg.form)?;
 
     step("form.validate");
-    form::validate(table, cfg.form.rules(), &form)?;
+    form::validate(table, cfg.form.rules(), &form, ctx.req.language())?;
 
     if let Some(link) = parent {
         step("form.bind_parent");
@@ -41,7 +41,7 @@ pub async fn insert<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: &Insert<
 
     if !cfg.references.is_empty() {
         step("form.references");
-        form::check_references(&ctx.db, &cfg.references, &form).await?;
+        form::check_references(&ctx.db, &cfg.references, &form, ctx.req.language()).await?;
     }
 
     if let Some((created, updated)) = cfg.timestamps {

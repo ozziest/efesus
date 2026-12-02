@@ -60,13 +60,15 @@ pub(crate) async fn run<S: Send + Sync + 'static>(ctx: ResourceCtx<S>, cfg: Item
 
     step("form.validate");
     match cfg.rules_on {
-        RulesOn::Form => form::validate(table, cfg.form.rules(), &form)?,
-        RulesOn::ItemAndForm => form::validate_on(table, cfg.form.rules(), &ctx.item.merged(&form), &form)?,
+        RulesOn::Form => form::validate(table, cfg.form.rules(), &form, ctx.req.language())?,
+        RulesOn::ItemAndForm => {
+            form::validate_on(table, cfg.form.rules(), &ctx.item.merged(&form), &form, ctx.req.language())?
+        }
     }
 
     if !cfg.references.is_empty() {
         step("form.references");
-        form::check_references(&ctx.db, cfg.references, &form).await?;
+        form::check_references(&ctx.db, cfg.references, &form, ctx.req.language()).await?;
     }
 
     if let Some(column) = cfg.touch {

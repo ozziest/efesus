@@ -2,25 +2,44 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::i18n::Message;
 use crate::record::Record;
 
-type Check = dyn Fn(&str, &Value, &Record) -> Result<(), String> + Send + Sync;
+type Check = dyn Fn(&str, &Value, &Record) -> Result<(), Message> + Send + Sync;
 
 /// One validation rule. Build it with the functions in `rex::rules` (`required()`, `min(3)`...).
 #[derive(Clone)]
 pub struct Rule {
     name: String,
+    /// The name `Rules::message(column, key, ..)` refers to: `min` for `min(3)`.
+    key: &'static str,
     runs_on_missing: bool,
     check: Arc<Check>,
 }
 
 impl Rule {
-    /// `check(field, value, whole_record)` returns the client-facing message on failure.
+    /// `check(field, value, whole_record)` returns the client-facing message on failure, shown as
+    /// written in every language (translate it with `Rules::message`).
     pub fn new(
-        name: impl Into<String>,
+        key: &'static str,
         check: impl Fn(&str, &Value, &Record) -> Result<(), String> + Send + Sync + 'static,
     ) -> Self {
-        Self { name: name.into(), runs_on_missing: false, check: Arc::new(check) }
+        Self::with_message(key.to_string(), key, move |field, value, record| {
+            check(field, value, record).map_err(Message::text)
+        })
+    }
+
+    /// A rule whose failure is a catalog message (translated).
+    pub(crate) fn with_message(
+        name: String,
+        key: &'static str,
+        check: impl Fn(&str, &Value, &Record) -> Result<(), Message> + Send + Sync + 'static,
+    ) -> Self {
+        Self { name, key, runs_on_missing: false, check: Arc::new(check) }
+    }
+
+    pub fn key(&self) -> &'static str {
+        self.key
     }
 
     /// Like `new`, but also runs when the value is missing or `null` (only `required` needs it).
@@ -34,7 +53,7 @@ impl Rule {
         &self.name
     }
 
-    pub(crate) fn run(&self, field: &str, value: Option<&Value>, record: &Record) -> Result<(), String> {
+    pub(crate) fn run(&self, field: &str, value: Option<&Value>, record: &Record) -> Result<(), Message> {
         match value {
             None | Some(Value::Null) if !self.runs_on_missing => Ok(()),
             None => (self.check)(field, &Value::Null, record),

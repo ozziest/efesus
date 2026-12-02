@@ -2,6 +2,7 @@ use super::Resource;
 use crate::context::EndpointKind;
 use crate::error::Halt;
 use crate::http::Request;
+use crate::i18n::Languages;
 use crate::record::Record;
 use crate::route::CustomRoute;
 use crate::view::RecordMap;
@@ -13,15 +14,24 @@ pub struct Version<S> {
     /// `None` = every endpoint kind.
     pub(crate) maps: Vec<(Option<Vec<EndpointKind>>, RecordMap)>,
     pub(crate) routes: Vec<CustomRoute<S>>,
+    pub(crate) languages: Languages,
 }
 
 impl<S: Send + Sync + 'static> Version<S> {
     pub fn new(name: &'static str) -> Self {
-        Self { name, resources: Vec::new(), maps: Vec::new(), routes: Vec::new() }
+        Self { name, resources: Vec::new(), maps: Vec::new(), routes: Vec::new(), languages: Languages::default() }
     }
 
     pub fn resource(mut self, resource: Resource<S>) -> Self {
         self.resources.push(resource);
+        self
+    }
+
+    /// The languages of this version: the request language is chosen from `Accept-Language`
+    /// among `supported`, else `default`. Validation messages come in it (Rex has `en`, `tr`,
+    /// `de`; others are `REX-E060`), and responses carry `Content-Language`. Default: `["en"]`.
+    pub fn languages(mut self, supported: impl IntoIterator<Item = &'static str>, default: &'static str) -> Self {
+        self.languages = Languages::new(supported, default);
         self
     }
 

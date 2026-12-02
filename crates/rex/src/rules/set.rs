@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 use super::Rule;
+use crate::i18n::Messages;
 use crate::record::Record;
 use crate::schema::Column;
 
@@ -9,6 +10,8 @@ use crate::schema::Column;
 #[derive(Clone, Debug, Default)]
 pub struct Rules {
     fields: Vec<(Column, Vec<Rule>)>,
+    /// `.message(column, rule key, ..)` overrides.
+    messages: Vec<(Column, &'static str, Messages)>,
 }
 
 impl Rules {
@@ -25,6 +28,21 @@ impl Rules {
         self
     }
 
+    /// Your own wording for one rule of one field, per language. `rule` is the rule's key:
+    /// `required`, `email`, `min`, `max`, `between`, `in_list`, ... or a custom rule's name.
+    /// `{field}`, `{n}`, `{low}`, `{high}` work as in the catalog.
+    ///
+    /// ```ignore
+    /// Rules::new()
+    ///     .field(EMAIL, [required(), email()])
+    ///     .message(EMAIL, "email", Messages::new().en("Use a real address.").tr("Gerçek bir adres girin."))
+    /// ```
+    pub fn message(mut self, column: Column, rule: &'static str, messages: Messages) -> Self {
+        self.messages.retain(|(c, r, _)| !(*c == column && *r == rule));
+        self.messages.push((column, rule, messages));
+        self
+    }
+
     /// The columns that have rules, for build-time checks.
     pub fn columns(&self) -> impl Iterator<Item = Column> + '_ {
         self.fields.iter().map(|(c, _)| *c)
@@ -38,13 +56,25 @@ impl Rules {
             .collect()
     }
 
-    /// Runs every rule of every field. Returns `{ field: [messages] }` for failures.
-    pub fn check(&self, record: &Record) -> Map<String, Value> {
+    /// Runs every rule of every field. Returns `{ field: [messages] }` for failures, in
+    /// `language` (a tag like `tr` or `en-GB`).
+    pub fn check(&self, record: &Record, language: &str) -> Map<String, Value> {
         let mut errors = Map::new();
         for (column, rules) in &self.fields {
             let messages: Vec<Value> = rules
                 .iter()
-                .filter_map(|rule| rule.run(column.name, record.get(*column), record).err())
+                .filter_map(|rule| {
+                    let failure = rule.run(column.name, record.get(*column), record).err()?;
+                    let custom = self
+                        .messages
+                        .iter()
+                        .find(|(c, key, _)| c == column && *key == rule.key())
+                        .and_then(|(_, _, m)| m.for_language(language));
+                    Some(match custom {
+                        Some(template) => failure.render_with(template),
+                        None => failure.render(language),
+                    })
+                })
                 .map(Value::from)
                 .collect();
             if !messages.is_empty() {

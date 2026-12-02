@@ -74,5 +74,5 @@ impl Db {
 
 fn pk_value(table: &Table, id: &Value) -> Result<crate::value::SqlValue, Halt> {
     to_typed(table.primary_key, id)
-        .map_err(|e| Halt::internal(format!("id for {} is invalid: {}", table.primary_key.qualified(), e.message)))
+        .map_err(|e| Halt::internal(format!("id for {} is invalid: {}", table.primary_key.qualified(), e.message())))
 }

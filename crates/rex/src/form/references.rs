@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::db::Db;
 use crate::error::{ApiError, Halt};
+use crate::i18n::Message;
 use crate::record::Record;
 use crate::schema::Relation;
 use crate::value::to_typed;
@@ -13,11 +14,13 @@ use crate::value::to_typed;
 ///
 /// The queries run one after another (a transaction is one connection). Only schema
 /// identifiers become SQL; the value is a bound parameter of the remote column's type.
-pub async fn check_references(db: &Db, relations: &[Relation], form: &Record) -> Result<(), Halt> {
+pub async fn check_references(db: &Db, relations: &[Relation], form: &Record, language: &str) -> Result<(), Halt> {
     let mut errors = Map::new();
     for relation in relations {
         let Some(value) = form.get(relation.local).filter(|v| !v.is_null()) else { continue };
-        let invalid = || format!("Invalid value: {} = {}", relation.local.name, display(value));
+        let invalid = || {
+            Message::new("reference").with("field", relation.local.name).with("value", display(value)).render(language)
+        };
         // The form was type-checked against the local column; a value the remote column type
         // cannot hold cannot exist there either.
         let found = match to_typed(relation.remote, value) {

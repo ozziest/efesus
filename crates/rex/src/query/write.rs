@@ -18,7 +18,7 @@ fn typed_fields(table: &Table, form: &Record) -> Result<Vec<(Column, SqlValue)>,
                 Halt::internal(format!("form contains \"{key}\", which is not a column of {}", table.name))
             })?;
             let typed = to_typed(column, value).map_err(|e| {
-                Halt::internal(format!("form value for {} set by code is invalid: {}", column.qualified(), e.message))
+                Halt::internal(format!("form value for {} set by code is invalid: {}", column.qualified(), e.message()))
             })?;
             Ok((column, typed))
         })
@@ -65,7 +65,7 @@ pub(crate) fn soft_delete(
     now: &str,
 ) -> Result<UpdateStatement, Halt> {
     let typed = to_typed(column, &serde_json::Value::from(now)).map_err(|e| {
-        Halt::internal(format!("soft delete time for {} is invalid: {}", column.qualified(), e.message))
+        Halt::internal(format!("soft delete time for {} is invalid: {}", column.qualified(), e.message()))
     })?;
     let pk = table.primary_key;
     let mut stmt = Query::update();

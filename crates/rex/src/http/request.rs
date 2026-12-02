@@ -16,6 +16,7 @@ pub struct Request {
     headers: HeaderMap,
     body: Value,
     body_kind: BodyKind,
+    language: &'static str,
     extensions: Extensions,
 }
 
@@ -40,6 +41,7 @@ impl Request {
             headers: HeaderMap::new(),
             body: Value::Null,
             body_kind: BodyKind::Json,
+            language: "en",
             extensions: Extensions::new(),
         }
     }
@@ -137,6 +139,18 @@ impl Request {
 
     pub fn body_kind(&self) -> BodyKind {
         self.body_kind
+    }
+
+    /// The response language, chosen from `Accept-Language` among the version's
+    /// `.languages(..)` (`"en"` by default). Sent back as `Content-Language`.
+    pub fn language(&self) -> &'static str {
+        self.language
+    }
+
+    /// Sets the language (Rex does it per request; tests can too).
+    pub fn with_language(mut self, language: &'static str) -> Self {
+        self.language = language;
+        self
     }
 
     /// Stores a typed value for later steps of this request (a middleware sets, a hook reads).

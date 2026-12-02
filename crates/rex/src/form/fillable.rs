@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use super::Form;
 use crate::error::{ApiError, Halt};
 use crate::http::{BodyKind, Request};
+use crate::i18n::Message;
 use crate::record::Record;
 use crate::schema::{Column, ColumnType};
 
@@ -20,7 +21,7 @@ pub fn pick(req: &Request, form: &Form) -> Result<Record, Halt> {
     };
     let fillable = form.fillable_columns();
     if form.rejects_unknown() {
-        reject_unknown(object, fillable)?;
+        reject_unknown(object, fillable, req.language())?;
     }
     let mut picked = Record::new();
     for column in fillable {
@@ -35,11 +36,12 @@ pub fn pick(req: &Request, form: &Form) -> Result<Record, Halt> {
     Ok(picked)
 }
 
-fn reject_unknown(object: &Map<String, Value>, fillable: &[Column]) -> Result<(), Halt> {
+fn reject_unknown(object: &Map<String, Value>, fillable: &[Column], language: &str) -> Result<(), Halt> {
     let mut errors = Map::new();
     for key in object.keys() {
         if !fillable.iter().any(|c| c.name == key) {
-            errors.insert(key.clone(), Value::Array(vec![Value::from(format!("The {key} field is not allowed."))]));
+            let message = Message::new("not_allowed").with("field", key).render(language);
+            errors.insert(key.clone(), Value::Array(vec![Value::from(message)]));
         }
     }
     if errors.is_empty() { Ok(()) } else { Err(ApiError::validation(errors).into()) }

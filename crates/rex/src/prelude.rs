@@ -10,6 +10,7 @@ pub use crate::endpoints::{Endpoint, delete, force_delete, insert, list_all, pag
 pub use crate::error::{ApiError, Halt, HookResult, TaskResult};
 pub use crate::form::Form;
 pub use crate::http::{Request, Response, StatusCode};
+pub use crate::i18n::Messages;
 pub use crate::include::Include;
 pub use crate::parents::Parent;
 pub use crate::query::{Filters, Op, Ops, Order, PerPage, SelectQuery, asc, desc};

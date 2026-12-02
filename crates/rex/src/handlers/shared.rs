@@ -146,7 +146,7 @@ pub(crate) async fn find(db: &Db, query: &SelectQuery) -> Result<Record, Halt> {
 pub(crate) fn pk_value(table: &Table, item: &Record) -> Result<SqlValue, Halt> {
     let pk = table.primary_key;
     let value = item.get(pk).ok_or_else(|| Halt::internal(format!("loaded row has no {}", pk.qualified())))?;
-    to_typed(pk, value).map_err(|e| Halt::internal(format!("primary key of loaded row is invalid: {}", e.message)))
+    to_typed(pk, value).map_err(|e| Halt::internal(format!("primary key of loaded row is invalid: {}", e.message())))
 }
 
 /// `form.fillable` detail: the columns, and whether unknown keys are a 400.

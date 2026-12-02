@@ -1,59 +1,63 @@
-//! Built-in rules. Messages follow validatorjs (English).
+//! Built-in rules. Messages are catalog keys (`rex::i18n`), rendered in the request language;
+//! the English texts follow validatorjs.
 
 use std::cmp::Ordering;
 
 use serde_json::Value;
 
 use super::Rule;
+use crate::i18n::Message;
 use crate::record::Record;
+
+fn fail(key: &'static str, field: &str) -> Message {
+    Message::new(key).with("field", field)
+}
 
 /// The value must be present, not `null`, not an empty string and not an empty array.
 pub fn required() -> Rule {
-    Rule::new("required", |field, value, _| {
+    Rule::with_message("required".into(), "required", |field, value, _| {
         let empty = match value {
             Value::Null => true,
             Value::String(s) => s.trim().is_empty(),
             Value::Array(a) => a.is_empty(),
             _ => false,
         };
-        if empty { Err(format!("The {field} field is required.")) } else { Ok(()) }
+        if empty { Err(fail("required", field)) } else { Ok(()) }
     })
     .on_missing()
 }
 
 pub fn string() -> Rule {
-    Rule::new(
+    Rule::with_message(
+        "string".into(),
         "string",
         |field, value, _| {
-            if value.is_string() { Ok(()) } else { Err(format!("The {field} must be a string.")) }
+            if value.is_string() { Ok(()) } else { Err(fail("string", field)) }
         },
     )
 }
 
 pub fn integer() -> Rule {
-    Rule::new("integer", |field, value, _| {
-        if value.is_i64() || value.is_u64() { Ok(()) } else { Err(format!("The {field} must be an integer.")) }
+    Rule::with_message("integer".into(), "integer", |field, value, _| {
+        if value.is_i64() || value.is_u64() { Ok(()) } else { Err(fail("integer", field)) }
     })
 }
 
 pub fn numeric() -> Rule {
-    Rule::new(
-        "numeric",
-        |field, value, _| {
-            if value.is_number() { Ok(()) } else { Err(format!("The {field} must be a number.")) }
-        },
-    )
+    Rule::with_message("numeric".into(), "numeric", |field, value, _| {
+        if value.is_number() { Ok(()) } else { Err(fail("numeric", field)) }
+    })
 }
 
 pub fn boolean() -> Rule {
-    Rule::new("boolean", |field, value, _| {
-        if value.is_boolean() { Ok(()) } else { Err(format!("The {field} field must be true or false.")) }
+    Rule::with_message("boolean".into(), "boolean", |field, value, _| {
+        if value.is_boolean() { Ok(()) } else { Err(fail("boolean", field)) }
     })
 }
 
 /// A simple address check: one `@`, a non-empty local part, a dotted domain, no spaces.
 pub fn email() -> Rule {
-    Rule::new("email", |field, value, _| {
+    Rule::with_message("email".into(), "email", |field, value, _| {
         let valid = value.as_str().is_some_and(|s| {
             let mut parts = s.split('@');
             match (parts.next(), parts.next(), parts.next()) {
@@ -66,36 +70,36 @@ pub fn email() -> Rule {
                 _ => false,
             }
         });
-        if valid { Ok(()) } else { Err(format!("The {field} format is invalid.")) }
+        if valid { Ok(()) } else { Err(fail("email", field)) }
     })
 }
 
 /// Strings: at least `n` characters. Numbers: at least `n`. Arrays: at least `n` items.
 pub fn min(n: i64) -> Rule {
-    Rule::new(format!("min({n})"), move |field, value, _| match measure(value, n) {
-        Some((Kind::Chars, Ordering::Less)) => Err(format!("The {field} must be at least {n} characters.")),
-        Some((Kind::Number, Ordering::Less)) => Err(format!("The {field} must be at least {n}.")),
-        Some((Kind::Items, Ordering::Less)) => Err(format!("The {field} must have at least {n} items.")),
+    Rule::with_message(format!("min({n})"), "min", move |field, value, _| match measure(value, n) {
+        Some((Kind::Chars, Ordering::Less)) => Err(fail("min.chars", field).with("n", n)),
+        Some((Kind::Number, Ordering::Less)) => Err(fail("min.number", field).with("n", n)),
+        Some((Kind::Items, Ordering::Less)) => Err(fail("min.items", field).with("n", n)),
         _ => Ok(()),
     })
 }
 
 /// Strings: at most `n` characters. Numbers: at most `n`. Arrays: at most `n` items.
 pub fn max(n: i64) -> Rule {
-    Rule::new(format!("max({n})"), move |field, value, _| match measure(value, n) {
-        Some((Kind::Chars, Ordering::Greater)) => Err(format!("The {field} may not be greater than {n} characters.")),
-        Some((Kind::Number, Ordering::Greater)) => Err(format!("The {field} may not be greater than {n}.")),
-        Some((Kind::Items, Ordering::Greater)) => Err(format!("The {field} may not have more than {n} items.")),
+    Rule::with_message(format!("max({n})"), "max", move |field, value, _| match measure(value, n) {
+        Some((Kind::Chars, Ordering::Greater)) => Err(fail("max.chars", field).with("n", n)),
+        Some((Kind::Number, Ordering::Greater)) => Err(fail("max.number", field).with("n", n)),
+        Some((Kind::Items, Ordering::Greater)) => Err(fail("max.items", field).with("n", n)),
         _ => Ok(()),
     })
 }
 
 /// `min(low)` and `max(high)` together, with one message.
 pub fn between(low: i64, high: i64) -> Rule {
-    Rule::new(format!("between({low}, {high})"), move |field, value, _| {
+    Rule::with_message(format!("between({low}, {high})"), "between", move |field, value, _| {
         let below = matches!(measure(value, low), Some((_, Ordering::Less)));
         let above = matches!(measure(value, high), Some((_, Ordering::Greater)));
-        if below || above { Err(format!("The {field} field must be between {low} and {high}.")) } else { Ok(()) }
+        if below || above { Err(fail("between", field).with("low", low).with("high", high)) } else { Ok(()) }
     })
 }
 
@@ -103,15 +107,17 @@ pub fn between(low: i64, high: i64) -> Rule {
 pub fn in_list<V: Into<Value>>(allowed: impl IntoIterator<Item = V>) -> Rule {
     let allowed: Vec<Value> = allowed.into_iter().map(Into::into).collect();
     let name = format!("in_list({})", allowed.iter().map(Value::to_string).collect::<Vec<_>>().join(", "));
-    Rule::new(
+    Rule::with_message(
         name,
+        "in_list",
         move |field, value, _| {
-            if allowed.contains(value) { Ok(()) } else { Err(format!("The selected {field} is invalid.")) }
+            if allowed.contains(value) { Ok(()) } else { Err(fail("in_list", field)) }
         },
     )
 }
 
-/// A project-specific rule: `custom("slug", |value, _record| ...)`. Return `Err(message)`.
+/// A project-specific rule: `custom("slug", |value, _record| ...)`. Return `Err(message)`; the
+/// message is shown as written (translate it with `Rules::message(column, "slug", ..)`).
 pub fn custom(
     name: &'static str,
     check: impl Fn(&Value, &Record) -> Result<(), String> + Send + Sync + 'static,
@@ -173,7 +179,7 @@ mod tests {
     const AGE: Column = Column::new("users", "age", ColumnType::Integer);
 
     fn errors(rules: &Rules, record: Record) -> Value {
-        Value::Object(rules.check(&record))
+        Value::Object(rules.check(&record, "en"))
     }
 
     #[test]

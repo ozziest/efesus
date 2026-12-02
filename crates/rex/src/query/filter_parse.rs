@@ -188,7 +188,7 @@ fn typed(column: Column, name: &str, value: &Value) -> Result<SqlValue, Halt> {
     if column.ty == ColumnType::Blob {
         return Err(bad(format!("Filtering on binary column {name} is not supported.")));
     }
-    to_typed(column, value).map_err(|e| bad(format!("Invalid filter value for {name}: {}", e.message)))
+    to_typed(column, value).map_err(|e| bad(format!("Invalid filter value for {name}: {}", e.message())))
 }
 
 fn bad(message: String) -> Halt {

@@ -8,6 +8,7 @@ use super::version::Version;
 use crate::context::{EndpointInfo, EndpointKind};
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
+use crate::i18n::Languages;
 use crate::include::Include;
 use crate::route::CustomRoute;
 use crate::view::{Presenter, RecordMap};
@@ -22,33 +23,36 @@ pub(crate) struct Assembly<S> {
 impl<S: Send + Sync + 'static> Assembly<S> {
     pub fn version(&mut self, version: Version<S>) {
         let version_base = base_path(&self.prefix, version.name, &[], "");
+        self.errors.extend(checks::languages(version.name, &version.languages));
         for route in version.routes {
-            self.custom(version.name, &version_base, route);
+            self.custom(version.name, &version_base, &version.languages, route);
         }
         for resource in version.resources {
-            self.resource(version.name, &version.maps, resource);
+            self.resource(version.name, &version.maps, &version.languages, resource);
         }
     }
 
     /// `App::route(..)`: the path is used as written.
     pub fn app_route(&mut self, route: CustomRoute<S>) {
-        self.custom("-", "", route);
+        self.custom("-", "", &Languages::default(), route);
     }
 
-    fn custom(&mut self, version: &'static str, base: &str, route: CustomRoute<S>) {
+    fn custom(&mut self, version: &'static str, base: &str, languages: &Languages, route: CustomRoute<S>) {
         let at = format!("{version} · {} {}", route.method, route.path);
         self.errors.extend(checks::custom_path(&at, route.path));
         let path = format!("{base}{}", route.path);
         let middleware = route.middleware.clone();
         let method = route.method.clone();
         let endpoint = EndpointDef::Custom(route);
-        self.routes.push(Route { method, path, version, resource: "", info: None, middleware, endpoint });
+        let languages = languages.clone();
+        self.routes.push(Route { method, path, version, resource: "", info: None, languages, middleware, endpoint });
     }
 
     fn resource(
         &mut self,
         version: &'static str,
         maps: &[(Option<Vec<EndpointKind>>, RecordMap)],
+        languages: &Languages,
         mut resource: Resource<S>,
     ) {
         let at = format!("{version} · {}", resource.path);
@@ -101,6 +105,7 @@ impl<S: Send + Sync + 'static> Assembly<S> {
                 version,
                 resource: resource.path,
                 info: Some(info),
+                languages: languages.clone(),
                 middleware,
                 endpoint,
             });

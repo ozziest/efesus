@@ -40,7 +40,7 @@ pub(crate) async fn check(db: &Db, req: &Request, parents: &[Parent]) -> Result<
         }
         if let Some(outer) = &outer {
             let typed = to_typed(outer.column, &outer.value).map_err(|e| {
-                Halt::internal(format!("parent value does not fit {}: {}", outer.column.qualified(), e.message))
+                Halt::internal(format!("parent value does not fit {}: {}", outer.column.qualified(), e.message()))
             })?;
             stmt.and_where(Expr::col((outer.column.table, outer.column.name)).eq(typed));
         }

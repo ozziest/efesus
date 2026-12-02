@@ -29,6 +29,8 @@ pub(crate) async fn run_route<S: Send + Sync + 'static>(
     runtime: &Runtime<S>,
     req: Request,
 ) -> Response {
+    let language = route.languages.choose(req.header("accept-language"));
+    let req = req.with_language(language);
     let mut tx: Option<TxHandle> = None;
     // `AssertUnwindSafe`: after a panic, the request's whole context is dropped and never reused;
     // only the transaction box survives, and it is rolled back below.
@@ -49,7 +51,15 @@ pub(crate) async fn run_route<S: Send + Sync + 'static>(
     if success && let Some(start) = after_commit {
         start();
     }
-    response
+    with_language(response, language)
+}
+
+/// JSON responses say which language their messages are in.
+fn with_language(response: Response, language: &str) -> Response {
+    match response.body {
+        crate::http::Body::Json(_) => response.header("content-language", language),
+        _ => response,
+    }
 }
 
 async fn execute<S: Send + Sync + 'static>(

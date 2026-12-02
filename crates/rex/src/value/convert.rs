@@ -3,14 +3,25 @@ use std::str::FromStr;
 use serde_json::Value as Json;
 
 use super::SqlValue as Sea;
+use crate::i18n::Message;
 use crate::schema::{Column, ColumnType};
 
-/// Why a value does not fit its column. `message` is client-facing English, e.g.
-/// `The age must be an integer.`
+/// Why a value does not fit its column: `msg` renders it in any language, `message()` in
+/// English (`The age must be an integer.`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeError {
     pub column: Column,
-    pub message: String,
+    pub msg: Message,
+}
+
+impl TypeError {
+    fn new(column: Column, msg: Message) -> Self {
+        Self { column, msg }
+    }
+
+    pub fn message(&self) -> String {
+        self.msg.english()
+    }
 }
 
 /// Converts a JSON value to the SQL value of `column`'s type.
@@ -31,36 +42,39 @@ pub struct TypeError {
 ///
 /// `null` is accepted only for nullable columns.
 pub fn to_typed(column: Column, value: &Json) -> Result<Sea, TypeError> {
-    let bad = |expected: &str| TypeError { column, message: format!("The {} must be {expected}.", column.name) };
+    let bad = |key: &'static str| TypeError::new(column, Message::new(key).with("field", column.name));
     if value.is_null() {
         if !column.nullable {
-            return Err(TypeError { column, message: format!("The {} field cannot be null.", column.name) });
+            return Err(bad("type.null"));
         }
         return Ok(null_of(column.ty));
     }
     Ok(match column.ty {
         ColumnType::Integer => {
-            let n = value.as_i64().ok_or_else(|| bad("an integer"))?;
-            Sea::Int(Some(i32::try_from(n).map_err(|_| bad("a 32-bit integer"))?))
+            let n = value.as_i64().ok_or_else(|| bad("type.integer"))?;
+            Sea::Int(Some(i32::try_from(n).map_err(|_| bad("type.int32"))?))
         }
-        ColumnType::BigInt => Sea::BigInt(Some(value.as_i64().ok_or_else(|| bad("an integer"))?)),
-        ColumnType::Real => Sea::Double(Some(value.as_f64().ok_or_else(|| bad("a number"))?)),
-        ColumnType::Boolean => Sea::Bool(Some(value.as_bool().ok_or_else(|| bad("true or false"))?)),
-        ColumnType::Text => Sea::String(Some(value.as_str().ok_or_else(|| bad("a string"))?.to_string())),
+        ColumnType::BigInt => Sea::BigInt(Some(value.as_i64().ok_or_else(|| bad("type.integer"))?)),
+        ColumnType::Real => Sea::Double(Some(value.as_f64().ok_or_else(|| bad("type.number"))?)),
+        ColumnType::Boolean => Sea::Bool(Some(value.as_bool().ok_or_else(|| bad("type.boolean"))?)),
+        ColumnType::Text => Sea::String(Some(value.as_str().ok_or_else(|| bad("type.string"))?.to_string())),
         ColumnType::Varchar(max) => {
-            let s = value.as_str().ok_or_else(|| bad("a string"))?;
+            let s = value.as_str().ok_or_else(|| bad("type.string"))?;
             if s.chars().count() > usize::try_from(max).unwrap_or(usize::MAX) {
-                return Err(bad(&format!("at most {max} characters")));
+                return Err(TypeError::new(
+                    column,
+                    Message::new("type.max_chars").with("field", column.name).with("max", max),
+                ));
             }
             Sea::String(Some(s.to_string()))
         }
         ColumnType::Timestamp => {
-            let s = value.as_str().ok_or_else(|| bad("an RFC 3339 timestamp"))?;
-            Sea::ChronoDateTimeUtc(Some(super::parse_timestamp(s).ok_or_else(|| bad("an RFC 3339 timestamp"))?))
+            let s = value.as_str().ok_or_else(|| bad("type.timestamp"))?;
+            Sea::ChronoDateTimeUtc(Some(super::parse_timestamp(s).ok_or_else(|| bad("type.timestamp"))?))
         }
         ColumnType::Uuid => {
-            let s = value.as_str().ok_or_else(|| bad("a UUID"))?;
-            Sea::Uuid(Some(uuid::Uuid::parse_str(s).map_err(|_| bad("a UUID"))?))
+            let s = value.as_str().ok_or_else(|| bad("type.uuid"))?;
+            Sea::Uuid(Some(uuid::Uuid::parse_str(s).map_err(|_| bad("type.uuid"))?))
         }
         ColumnType::Numeric => {
             let parsed = match value {
@@ -68,14 +82,11 @@ pub fn to_typed(column: Column, value: &Json) -> Result<Sea, TypeError> {
                 Json::Number(n) => rust_decimal::Decimal::from_str(&n.to_string()).ok(),
                 _ => None,
             };
-            Sea::Decimal(Some(parsed.ok_or_else(|| bad("a decimal number"))?))
+            Sea::Decimal(Some(parsed.ok_or_else(|| bad("type.decimal"))?))
         }
         ColumnType::Json => Sea::Json(Some(Box::new(value.clone()))),
         ColumnType::Blob => {
-            return Err(TypeError {
-                column,
-                message: format!("The {}: binary data is not supported over JSON.", column.name),
-            });
+            return Err(bad("type.blob"));
         }
     })
 }
@@ -105,7 +116,7 @@ mod tests {
     }
 
     fn msg(ty: ColumnType, v: Json) -> String {
-        to_typed(col(ty), &v).err().map(|e| e.message).unwrap_or_default()
+        to_typed(col(ty), &v).err().map(|e| e.message()).unwrap_or_default()
     }
 
     #[test]

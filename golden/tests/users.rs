@@ -136,3 +136,14 @@ async fn health_is_a_custom_route() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn validation_speaks_the_clients_language() {
+    each_backend(|env| async move {
+        let tr = env.client.with_header("accept-language", "tr-TR,tr;q=0.9,en;q=0.8");
+        let r = tr.post("/api/v1/users", json!({ "email": "a@b.co", "name": "A" })).await;
+        assert_eq!(r.headers.get("content-language").and_then(|v| v.to_str().ok()), Some("tr"));
+        assert_eq!(r.body["errors"]["name"], json!(["name en az 2 karakter olmalıdır."]), "[{}]", env.backend);
+    })
+    .await;
+}

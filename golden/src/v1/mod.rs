@@ -8,5 +8,9 @@ mod users;
 use crate::app::Version;
 
 pub fn version() -> Version {
-    Version::new("v1").resource(users::resource()).resource(posts::resource()).resource(user_posts::resource())
+    Version::new("v1")
+        .languages(["en", "tr"], "en") // Accept-Language: tr → Turkish validation messages
+        .resource(users::resource())
+        .resource(posts::resource())
+        .resource(user_posts::resource())
 }

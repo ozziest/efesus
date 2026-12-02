@@ -4,6 +4,7 @@ use crate::context::EndpointKind;
 use crate::endpoints::EndpointDef;
 use crate::error::BuildError;
 use crate::form::Form;
+use crate::i18n::Languages;
 use crate::include::Include;
 use crate::parents::Parent;
 use crate::query::{FieldsRule, Op, QueryRules};
@@ -475,4 +476,28 @@ pub(crate) fn custom_path(at: &str, path: &str) -> Option<BuildError> {
         ),
         "e.g. route::get(\"/stats\") or route::post(\"/{id}/activate\").",
     ))
+}
+
+/// REX-E060: Rex has messages for every listed language, and the default is one of them.
+pub(crate) fn languages(at: &str, languages: &Languages) -> Vec<BuildError> {
+    let mut errors = Vec::new();
+    for tag in &languages.supported {
+        if !crate::i18n::supports(tag) {
+            errors.push(BuildError::new(
+                "REX-E060",
+                at,
+                format!("languages: Rex has no messages for `{tag}`."),
+                "use en, tr or de (with or without a region, e.g. en-GB).",
+            ));
+        }
+    }
+    if !languages.supported.contains(&languages.default) {
+        errors.push(BuildError::new(
+            "REX-E060",
+            at,
+            format!("languages: the default `{}` is not in the supported list.", languages.default),
+            "add it to the list, or pick a default from the list.",
+        ));
+    }
+    errors
 }
