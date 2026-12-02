@@ -107,11 +107,8 @@ endpoint type, that the steps it prints are exactly the steps a real request run
 
 Efesus is **not ready for production**. In plain terms:
 
-- **Features are missing.**
-  - There is no authentication or middleware yet.
-  - There is no sorting, filtering, field selection, relations or soft delete yet.
-  - There are no OpenAPI docs yet.
-  - You get create, read, update, delete and pagination, and not much more.
+- **Features are missing.** There is no built-in authentication (you write it as a middleware),
+  no cache, no search and no `upsert`. See the roadmap below.
 - **The API will change.** Names and signatures may break between versions with no migration path.
 - **It is not published** to crates.io, has no versioned releases, and has had no security audit or
   performance benchmarks.
@@ -119,6 +116,19 @@ Efesus is **not ready for production**. In plain terms:
 
 The core is tested: every integration test runs against both SQLite and PostgreSQL. Use Efesus to
 explore, prototype and give feedback, but don't run anything important on it yet.
+
+### Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| **0. Foundation** | `efesus schema pull`, tables and columns, the `App` / `Version` / `Resource` skeleton, router, errors, startup checks, `--explain` | ✅ Done |
+| **1. Core CRUD** | `insert`, `paginate`, `list_all`, `show`, `update`, `patch`, `delete`, `force_delete`; forms, fillable, validation, timestamps, soft delete, nested resources, transactions, hooks, events, middleware, typed state, views | ✅ Done |
+| **2. Query language** | `fields`, `sort`, `per_page`, `q` filters (every operator, related filters, AND/OR), `trashed`, includes (`with`), `check_references` | ✅ Done |
+| **3. Ecosystem** | i18n, OpenAPI and a docs UI, rate limits, custom routes, test helpers, `x-efesus-steps`, `LLM.md`, file uploads, `efesus new`, `efesus relations suggest` | 🟡 Done, except a shared (Redis) rate limit store and raw SQL (`ctx.db.raw`) |
+| **4. Advanced** | Cache, search, `upsert`, MySQL, a published crate | ⏳ Planned |
+
+At the end of every phase, the golden project is updated. Code samples on the documentation
+website come from the golden project, so they compile with it.
 
 ## Quick start
 
