@@ -48,6 +48,11 @@ impl<C: Detach> Slot<C> {
         self.entries.push(SlotEntry::Event(Arc::new(event)));
     }
 
+    /// Appends `other`'s entries after this slot's (e.g. endpoint middlewares after resource ones).
+    pub fn extend(&mut self, other: &Slot<C>) {
+        self.entries.extend(other.entries.iter().cloned());
+    }
+
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }

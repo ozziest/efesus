@@ -71,7 +71,9 @@ impl<S: Send + Sync + 'static> App<S> {
                         table: resource.table,
                         id_param,
                     };
-                    routes.push(Route { method, path, info, endpoint });
+                    let mut middleware = resource.middleware.clone();
+                    middleware.extend(endpoint.middleware());
+                    routes.push(Route { method, path, info, middleware, endpoint });
                 }
             }
         }

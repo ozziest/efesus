@@ -8,6 +8,8 @@ use crate::mailer::Mailer;
 /// Services shared by every request: `ctx.state.mailer`. A missing field is a compile error.
 pub struct AppState {
     pub mailer: Arc<Mailer>,
+    /// The bearer token `middlewares::require_admin` accepts (env `ADMIN_TOKEN`).
+    pub admin_token: String,
 }
 
 pub type App = rex::App<AppState>;
@@ -21,7 +23,8 @@ pub type Show = rex::Show<AppState>;
 pub type Update = rex::Update<AppState>;
 pub type Delete = rex::Delete<AppState>;
 
-// Hook contexts, one per slot.
+// Middleware context, then hook contexts (one per slot).
+pub type RequestCtx = rex::RequestCtx<AppState>;
 pub type BeforeInsert = rex::BeforeInsert<AppState>;
 pub type AfterInsert = rex::AfterInsert<AppState>;
 pub type ListQuery = rex::ListQuery<AppState>;

@@ -15,6 +15,7 @@ mod update;
 pub use delete::{delete, describe_delete};
 pub use insert::{describe_insert, insert};
 pub use paginate::{describe_paginate, paginate};
+pub(crate) use shared::slot_steps;
 pub use shared::{Outcome, Step};
 pub use show::{describe_show, show};
 pub use update::{describe_update, update};

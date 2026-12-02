@@ -5,7 +5,7 @@ use rex::prelude::*;
 use super::hooks;
 use crate::app::Resource;
 use crate::schema::posts::{self, CREATED_AT, UPDATED_AT};
-use crate::{forms, presets};
+use crate::{forms, middlewares, presets};
 
 pub fn resource() -> Resource {
     Resource::new("posts", &posts::TABLE)
@@ -22,5 +22,5 @@ pub fn resource() -> Resource {
         )
         .add(show().before_query_hook(hooks::posts::only_published_item))
         .add(update().form(forms::post_update()).touch(UPDATED_AT))
-        .add(delete())
+        .add(delete().middleware(middlewares::require_admin))
 }

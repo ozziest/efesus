@@ -7,7 +7,7 @@ use crate::schema::Column;
 
 /// `PUT /{path}/{id}` → `200` + the updated row. Flow: `rex::handlers::update`.
 pub struct Update<S> {
-    pub(crate) common: EndpointCommon<AfterUpdate<S>>,
+    pub(crate) common: EndpointCommon<S, AfterUpdate<S>>,
     pub(crate) form: Form,
     pub(crate) touch: Option<Column>,
     pub(crate) before_query: Slot<ItemQuery<S>>,
@@ -101,9 +101,10 @@ impl<S: Send + Sync + 'static> Update<S> {
 }
 
 impl<S: Send + Sync + 'static> Endpoint for Update<S> {
+    type State = S;
     type Final = AfterUpdate<S>;
 
-    fn common_mut(&mut self) -> &mut EndpointCommon<AfterUpdate<S>> {
+    fn common_mut(&mut self) -> &mut EndpointCommon<S, AfterUpdate<S>> {
         &mut self.common
     }
 }

@@ -25,7 +25,7 @@ async fn run() -> Result<(), rex::Error> {
         return golden::migrate::run(&db).await;
     }
 
-    let state = AppState { mailer: Arc::new(Mailer::new()) };
+    let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: rex::env::required("ADMIN_TOKEN")? };
     let app = golden::build(config, db, state)?;
     app.run().await // `cargo run -- rex routes` prints the routes instead of serving
 }

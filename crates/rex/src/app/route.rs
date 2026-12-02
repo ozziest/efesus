@@ -1,7 +1,8 @@
 use axum::http::Method;
 
-use crate::context::{EndpointInfo, EndpointKind};
+use crate::context::{EndpointInfo, EndpointKind, RequestCtx};
 use crate::endpoints::EndpointDef;
+use crate::hooks::Slot;
 
 /// One built route: method + path pattern + the endpoint config its handler reads.
 pub(crate) struct Route<S> {
@@ -9,6 +10,8 @@ pub(crate) struct Route<S> {
     /// axum/matchit syntax: `/api/v1/users/{id}`.
     pub path: String,
     pub info: EndpointInfo,
+    /// Resource middlewares, then the endpoint's own.
+    pub middleware: Slot<RequestCtx<S>>,
     pub endpoint: EndpointDef<S>,
 }
 

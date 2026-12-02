@@ -13,10 +13,14 @@ use rex::testing::TestClient;
 use rex::{AppConfig, Database};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
+pub const ADMIN_TOKEN: &str = "test-admin-token";
+
 pub struct Env {
     pub backend: &'static str,
     pub db: Database,
     pub client: TestClient,
+    /// `client` plus `Authorization: Bearer <ADMIN_TOKEN>` (for DELETE).
+    pub admin: TestClient,
     pub mailer: Arc<Mailer>,
     /// The database URL (to inspect the same database with other tools).
     pub url: String,
@@ -60,8 +64,11 @@ where
 {
     golden::migrate::run(&db).await.expect("migrate");
     let mailer = Arc::new(Mailer::new());
-    let app = golden::build(AppConfig::default(), db.clone(), AppState { mailer: Arc::clone(&mailer) }).expect("build");
-    test(Env { backend, db, client: app.test_client(), mailer, url }).await;
+    let state = AppState { mailer: Arc::clone(&mailer), admin_token: ADMIN_TOKEN.to_string() };
+    let app = golden::build(AppConfig::default(), db.clone(), state).expect("build");
+    let client = app.test_client();
+    let admin = client.with_header("authorization", &format!("Bearer {ADMIN_TOKEN}"));
+    test(Env { backend, db, client, admin, mailer, url }).await;
 }
 
 /// Waits for something an event does on its own task.

@@ -25,7 +25,7 @@ pub struct RouteInfo {
 
 pub(crate) fn route_info<S: Send + Sync + 'static>(route: &Route<S>) -> RouteInfo {
     let transaction = route.endpoint.transaction();
-    let mut steps = Vec::new();
+    let mut steps = handlers::slot_steps(&route.middleware);
     if transaction {
         steps.push(Step::new("transaction.open", ""));
     }

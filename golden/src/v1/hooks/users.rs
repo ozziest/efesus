@@ -50,7 +50,7 @@ mod tests {
     // A hook is a plain async function: build a context, call it, check the result.
     #[tokio::test]
     async fn lowercases_the_email() -> Result<(), Halt> {
-        let state = AppState { mailer: Arc::new(Mailer::new()) };
+        let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: String::new() };
         let endpoint = EndpointInfo::test(&users::TABLE, EndpointKind::Insert);
         let ctx = BeforeInsert::test(state, endpoint, Record::new().with(users::EMAIL, "Ada@Example.COM"));
 

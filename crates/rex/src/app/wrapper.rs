@@ -1,12 +1,13 @@
 //! The shared wrapper every route goes through. The exact list:
 //!
 //! 1. build the `RequestCtx`
-//! 2. open the transaction if the endpoint has `.transaction()`
-//! 3. call the handler
-//! 4. turn a `Halt` into a response
-//! 5. catch a panic from user code → 500 (the server keeps running)
-//! 6. commit if status < 400, otherwise roll back
-//! 7. start `after_commit_event`s if the response succeeded and the commit worked
+//! 2. run the middlewares: the resource's, then the endpoint's (no transaction yet)
+//! 3. open the transaction if the endpoint has `.transaction()`
+//! 4. call the handler
+//! 5. turn a `Halt` into a response
+//! 6. catch a panic from user code → 500 (the server keeps running)
+//! 7. commit if status < 400, otherwise roll back
+//! 8. start `after_commit_event`s if the response succeeded and the commit worked
 
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
@@ -57,8 +58,10 @@ async fn execute<S: Send + Sync + 'static>(
     req: Request,
     tx: &mut Option<TxHandle>,
 ) -> Result<Outcome, Halt> {
-    let mut ctx =
+    let ctx =
         RequestCtx { req, db: Db::new(runtime.db.clone()), state: Arc::clone(&runtime.state), endpoint: route.info };
+    // Before the transaction: a rejected request (401, 403, 429) never opens one.
+    let mut ctx = route.middleware.run(ctx).await?;
 
     if route.endpoint.transaction() {
         let (db, handle) = Db::begin(&runtime.db).await?;

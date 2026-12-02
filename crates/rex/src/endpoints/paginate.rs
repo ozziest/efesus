@@ -6,7 +6,7 @@ use crate::query::PerPage;
 /// `GET /{path}` → `200` + `{ data, pagination }`. Flow: `rex::handlers::paginate`.
 /// Rows are ordered by primary key.
 pub struct Paginate<S> {
-    pub(crate) common: EndpointCommon<PageResult<S>>,
+    pub(crate) common: EndpointCommon<S, PageResult<S>>,
     pub(crate) per_page: Option<PerPage>,
     pub(crate) before_query: Slot<ListQuery<S>>,
     pub(crate) after_query: Slot<PageResult<S>>,
@@ -54,9 +54,10 @@ impl<S: Send + Sync + 'static> Paginate<S> {
 }
 
 impl<S: Send + Sync + 'static> Endpoint for Paginate<S> {
+    type State = S;
     type Final = PageResult<S>;
 
-    fn common_mut(&mut self) -> &mut EndpointCommon<PageResult<S>> {
+    fn common_mut(&mut self) -> &mut EndpointCommon<S, PageResult<S>> {
         &mut self.common
     }
 }

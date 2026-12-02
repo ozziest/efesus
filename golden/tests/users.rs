@@ -60,7 +60,7 @@ async fn a_user_with_posts_cannot_be_deleted() {
             env.client.post("/api/v1/posts", json!({ "user_id": user, "title": "Hello", "body": "First" })).await;
         assert_eq!(post.status, 201, "{}", post.text);
 
-        let r = env.client.delete(&format!("/api/v1/users/{user}")).await;
+        let r = env.admin.delete(&format!("/api/v1/users/{user}")).await;
         assert_eq!(
             (r.status, r.body["error"].as_str()),
             (409, Some("The user still has 1 post(s).")),
@@ -69,9 +69,28 @@ async fn a_user_with_posts_cannot_be_deleted() {
         );
 
         let post_id = post.body["id"].as_i64().unwrap_or_default();
-        assert_eq!(env.client.delete(&format!("/api/v1/posts/{post_id}")).await.status, 204);
-        assert_eq!(env.client.delete(&format!("/api/v1/users/{user}")).await.status, 204);
+        assert_eq!(env.admin.delete(&format!("/api/v1/posts/{post_id}")).await.status, 204);
+        assert_eq!(env.admin.delete(&format!("/api/v1/users/{user}")).await.status, 204);
         assert_eq!(env.client.get(&format!("/api/v1/users/{user}")).await.status, 404);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn deleting_needs_the_admin_token() {
+    each_backend(|env| async move {
+        let user = env.client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await.body["id"]
+            .as_i64()
+            .unwrap_or_default();
+        let path = format!("/api/v1/users/{user}");
+
+        let r = env.client.delete(&path).await;
+        assert_eq!((r.status, r.body["error"].as_str()), (401, Some("Unauthorized")), "[{}]", env.backend);
+        let wrong = env.client.with_header("authorization", "Bearer test-admin-tokeX");
+        assert_eq!(wrong.delete(&path).await.status, 401, "[{}]", env.backend);
+        assert_eq!(env.client.get(&path).await.status, 200, "[{}] still there", env.backend);
+
+        assert_eq!(env.admin.delete(&path).await.status, 204, "[{}]", env.backend);
     })
     .await;
 }

@@ -4,7 +4,7 @@ use crate::hooks::{Event, Hook, Slot};
 
 /// `DELETE /{path}/{id}` → `204`. Flow: `rex::handlers::delete`. Deletes the row (hard delete).
 pub struct Delete<S> {
-    pub(crate) common: EndpointCommon<AfterDelete<S>>,
+    pub(crate) common: EndpointCommon<S, AfterDelete<S>>,
     pub(crate) before_query: Slot<ItemQuery<S>>,
     pub(crate) after_query: Slot<FoundItem<S>>,
     pub(crate) before_delete: Slot<BeforeDelete<S>>,
@@ -69,9 +69,10 @@ impl<S: Send + Sync + 'static> Delete<S> {
 }
 
 impl<S: Send + Sync + 'static> Endpoint for Delete<S> {
+    type State = S;
     type Final = AfterDelete<S>;
 
-    fn common_mut(&mut self) -> &mut EndpointCommon<AfterDelete<S>> {
+    fn common_mut(&mut self) -> &mut EndpointCommon<S, AfterDelete<S>> {
         &mut self.common
     }
 }

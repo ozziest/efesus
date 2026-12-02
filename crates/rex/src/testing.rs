@@ -4,6 +4,9 @@
 //! let client = app.test_client();   // same as TestClient::new(&app)
 //! let res = client.post("/api/v1/users", json!({ "name": "Ada" })).await;
 //! assert_eq!(res.status, 201);
+//!
+//! let admin = client.with_header("authorization", "Bearer secret");   // every request sends it
+//! assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
 //! ```
 
 use axum::body::Body;
@@ -13,8 +16,10 @@ use tower::ServiceExt;
 
 use crate::app::BuiltApp;
 
+#[derive(Clone)]
 pub struct TestClient {
     router: axum::Router,
+    headers: Vec<(String, String)>,
 }
 
 /// A response with the body parsed as JSON (`Value::Null` when empty or not JSON).
@@ -39,7 +44,14 @@ impl TestResponse {
 
 impl TestClient {
     pub fn new<S: Send + Sync + 'static>(app: &BuiltApp<S>) -> Self {
-        Self { router: app.router() }
+        Self { router: app.router(), headers: Vec::new() }
+    }
+
+    /// A copy of this client that sends `name: value` on every request (e.g. `authorization`).
+    pub fn with_header(&self, name: &str, value: &str) -> Self {
+        let mut client = self.clone();
+        client.headers.push((name.to_string(), value.to_string()));
+        client
     }
 
     pub async fn get(&self, path: &str) -> TestResponse {
@@ -60,11 +72,11 @@ impl TestClient {
 
     /// Sends raw bytes (for malformed-body tests).
     pub async fn send_raw(&self, method: Method, path: &str, body: impl Into<Body>) -> TestResponse {
-        let request = HttpRequest::builder()
-            .method(method)
-            .uri(path)
-            .header("content-type", "application/json")
-            .body(body.into());
+        let mut request = HttpRequest::builder().method(method).uri(path).header("content-type", "application/json");
+        for (name, value) in &self.headers {
+            request = request.header(name.as_str(), value.as_str());
+        }
+        let request = request.body(body.into());
         match request {
             Ok(request) => self.call(request).await,
             Err(e) => failed(format!("invalid test request: {e}")),

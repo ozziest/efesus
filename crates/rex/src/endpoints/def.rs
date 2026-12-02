@@ -1,5 +1,6 @@
 use super::{Delete, Insert, Paginate, Show, Update};
-use crate::context::EndpointKind;
+use crate::context::{EndpointKind, RequestCtx};
+use crate::hooks::Slot;
 
 /// Any endpoint, as stored in a `Resource`.
 pub enum EndpointDef<S> {
@@ -28,6 +29,17 @@ impl<S> EndpointDef<S> {
             EndpointDef::Show(e) => e.common.transaction,
             EndpointDef::Update(e) => e.common.transaction,
             EndpointDef::Delete(e) => e.common.transaction,
+        }
+    }
+
+    /// The endpoint's own middlewares (the resource's run before these).
+    pub fn middleware(&self) -> &Slot<RequestCtx<S>> {
+        match self {
+            EndpointDef::Insert(e) => &e.common.middleware,
+            EndpointDef::Paginate(e) => &e.common.middleware,
+            EndpointDef::Show(e) => &e.common.middleware,
+            EndpointDef::Update(e) => &e.common.middleware,
+            EndpointDef::Delete(e) => &e.common.middleware,
         }
     }
 }

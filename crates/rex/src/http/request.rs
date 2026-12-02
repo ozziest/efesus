@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use axum::http::{HeaderMap, Method};
+use axum::http::{Extensions, HeaderMap, Method};
 use serde_json::Value;
 
 /// An incoming request, already parsed. Hooks read it through `ctx.req`.
@@ -13,6 +13,7 @@ pub struct Request {
     query: Vec<(String, String)>,
     headers: HeaderMap,
     body: Value,
+    extensions: Extensions,
 }
 
 impl Request {
@@ -25,6 +26,7 @@ impl Request {
             query: Vec::new(),
             headers: HeaderMap::new(),
             body: Value::Null,
+            extensions: Extensions::new(),
         }
     }
 
@@ -96,6 +98,19 @@ impl Request {
     pub fn body(&self) -> &Value {
         &self.body
     }
+
+    /// Stores a typed value for later steps of this request (a middleware sets, a hook reads).
+    /// One value per type: inserting the same type again replaces it. Use your own small types
+    /// (`struct AuthUser { id: i64 }`), not `String` or `i64`, so values cannot collide.
+    pub fn insert_extension<T: Clone + Send + Sync + 'static>(&mut self, value: T) {
+        self.extensions.insert(value);
+    }
+
+    /// The value a middleware stored with `insert_extension`. `None` when no middleware on this
+    /// route stored one: handle it (e.g. `ok_or_else(|| ApiError::unauthorized(..))?`).
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.extensions.get::<T>()
+    }
 }
 
 fn parse_query(raw: &str) -> Vec<(String, String)> {
@@ -155,6 +170,16 @@ mod tests {
         assert_eq!(r.query_param("x"), Some("A%zz"));
         assert_eq!(r.query_param("flag"), Some(""));
         assert_eq!(r.query_param("nope"), None);
+    }
+
+    #[test]
+    fn extensions_are_typed() {
+        #[derive(Clone, Debug, PartialEq)]
+        struct AuthUser(i64);
+        let mut r = Request::test();
+        assert_eq!(r.extension::<AuthUser>(), None);
+        r.insert_extension(AuthUser(7));
+        assert_eq!(r.clone().extension::<AuthUser>(), Some(&AuthUser(7)));
     }
 
     #[test]

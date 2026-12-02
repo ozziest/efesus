@@ -44,6 +44,7 @@ my-api/
     ├── rules.rs                # validation rule sets
     ├── forms.rs                # reusable Form values (fillable + rules)
     ├── presets.rs              # functions returning pre-configured builders
+    ├── middlewares.rs          # auth and other request gates
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
         ├── users.rs            # pub fn resource() -> Resource
@@ -89,7 +90,7 @@ async fn run() -> Result<(), rex::Error> {
         ..AppConfig::default()
     };
     let db = Database::connect(&rex::env::required("DATABASE_URL")?).await?;   // sqlite: or postgres://
-    let state = AppState { mailer: Arc::new(Mailer::new()) };
+    let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: rex::env::required("ADMIN_TOKEN")? };
     let app = my_api::build(config, db, state)?;     // every startup check; all errors at once
     app.run().await                                  // serves, or handles `rex routes ..`
 }
@@ -104,12 +105,13 @@ pub fn build(config: AppConfig, db: Database, state: AppState) -> Result<BuiltAp
 
 ```rust
 // src/app.rs. Write it once; hook signatures then have no generics.
-pub struct AppState { pub mailer: Arc<Mailer> }   // `()` if you have no services
+pub struct AppState { pub mailer: Arc<Mailer>, pub admin_token: String }   // `()` if you have no services
 
 pub type App = rex::App<AppState>;
 pub type Version = rex::Version<AppState>;
 pub type Resource = rex::Resource<AppState>;
 pub type Insert = rex::Insert<AppState>;     // also Paginate, Show, Update, Delete
+pub type RequestCtx = rex::RequestCtx<AppState>;     // middlewares
 pub type BeforeInsert = rex::BeforeInsert<AppState>;
 // ... one alias per context type in section 7.2
 ```
@@ -161,7 +163,7 @@ use rex::prelude::*;
 use super::hooks;
 use crate::app::Resource;
 use crate::schema::users::{self, CREATED_AT, UPDATED_AT};
-use crate::{forms, presets};
+use crate::{forms, middlewares, presets};
 
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)                 // path segment, table
@@ -175,7 +177,10 @@ pub fn resource() -> Resource {
         .add(presets::standard_list())
         .add(show())
         .add(update().form(forms::user_update()).touch(UPDATED_AT))
-        .add(delete().transaction().before_delete_hook(hooks::users::refuse_if_user_has_posts))
+        .add(delete()
+            .transaction()
+            .middleware(middlewares::require_admin)        // 401 before anything else runs
+            .before_delete_hook(hooks::users::refuse_if_user_has_posts))
 }
 
 // src/v1/mod.rs
@@ -200,6 +205,7 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | Method | insert | paginate | show | update | delete |
 |---|---|---|---|---|---|
 | `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.fillable([..])` (appends) | ✔ | | | ✔ | |
 | `.validate(Rules)` (replaces) | ✔ | | | ✔ | |
@@ -224,8 +230,9 @@ pub fn transactional<E: Endpoint>(endpoint: E) -> E { endpoint.transaction() }  
 .add(presets::standard_list().per_page(PerPage { default: 20, min: 1, max: 50 }))   // override
 ```
 
-`.transaction()` and `.after_commit_event()` come from the `rex::Endpoint` trait, which is in
-`rex::prelude`.
+`.transaction()`, `.middleware()` and `.after_commit_event()` come from the `rex::Endpoint`
+trait, which is in `rex::prelude`. `Resource::middleware(f)` runs `f` on every endpoint of the
+resource (section 7.7).
 
 ### 6.2 Handler flows (`rex::handlers::*`; the steps `--explain` prints and `x-rex-steps` records)
 
@@ -236,7 +243,8 @@ show:     query.parse → query.base → ▸before_query → query.find(404) →
 update:   query.base → ▸before_query → query.find(404) → ▸after_query → form.fillable → form.validate
           → [form.touch] → ▸before_update → action.update → ▸after_update → 200
 delete:   query.base → ▸before_query → query.find(404) → ▸after_query → ▸before_delete → action.delete → ▸after_delete → 204
-wrapper:  [transaction.open] … handler … [transaction.commit | transaction.rollback] → after_commit events
+wrapper:  ▸middleware (resource, then endpoint) → [transaction.open] … handler …
+          → [transaction.commit | transaction.rollback] → after_commit events
 ```
 
 - `form.validate` runs your rules **and** the column type checks. All errors come back at once.
@@ -311,12 +319,13 @@ slot do not start. Errors and panics inside an event are logged and never reach 
 | update, delete | after_query | `FoundItem` | `query`, `item` |
 | update | before_update / after_update | `BeforeUpdate` / `AfterUpdate` | `item`, `form` |
 | delete | before_delete / after_delete | `BeforeDelete` / `AfterDelete` | `item` |
+| any | middleware (hook only, section 7.7) | `RequestCtx` | – |
 | any | after_commit (event only) | last context: `AfterInsert`, `PageResult`, `ShowResult`, `AfterUpdate`, `AfterDelete` | – |
 
 These are the common fields:
 
 - `ctx.req`: `param(name)`, `query_param(name)`, `header(name)`, `bearer_token()`, `body()`,
-  `method()` and `path()`.
+  `method()`, `path()`, `extension::<T>()` and `insert_extension(value)`.
 - `ctx.db`: `Db`.
 - `ctx.state`: `Arc<AppState>`.
 - `ctx.endpoint`: `version`, `resource`, `kind`, `table` and `id_param`.
@@ -367,7 +376,7 @@ Use an event instead.
 // golden/src/v1/hooks/users.rs
 #[tokio::test]
 async fn lowercases_the_email() -> Result<(), Halt> {
-    let state = AppState { mailer: Arc::new(Mailer::new()) };
+    let state = AppState { mailer: Arc::new(Mailer::new()), admin_token: String::new() };
     let endpoint = EndpointInfo::test(&users::TABLE, EndpointKind::Insert);      // rex::{EndpointInfo, EndpointKind}
     let ctx = BeforeInsert::test(state, endpoint, Record::new().with(users::EMAIL, "Ada@Example.COM"));
 
@@ -380,6 +389,46 @@ async fn lowercases_the_email() -> Result<(), Halt> {
 
 `test(..)` constructors exist on `BeforeInsert`, `AfterInsert`, `BeforeUpdate` and `BeforeDelete`.
 `db` connects only if a query runs.
+
+### 7.7 Middlewares
+
+A middleware has the hook shape on `RequestCtx`. It runs before the transaction opens and before
+the handler, so a rejected request never opens a transaction or touches the table.
+
+```rust
+// src/middlewares.rs
+use crate::app::RequestCtx;
+
+#[derive(Clone)]
+pub struct Admin;                      // your own small type: what later steps can read
+
+pub async fn require_admin(mut ctx: RequestCtx) -> HookResult<RequestCtx> {
+    let token = ctx.req.bearer_token().unwrap_or_default();
+    if !constant_time_eq(token.as_bytes(), ctx.state.admin_token.as_bytes()) {   // see golden
+        return Err(ApiError::unauthorized("Unauthorized").into());
+    }
+    ctx.req.insert_extension(Admin);
+    Ok(ctx)
+}
+
+// in a later hook of the same request:
+let admin = ctx.req.extension::<Admin>().ok_or_else(|| ApiError::forbidden("Forbidden"))?;
+```
+
+```rust
+Resource::new("posts", &posts::TABLE)
+    .middleware(middlewares::require_auth)                  // every endpoint, first
+    .add(delete().middleware(middlewares::require_admin))   // then this one
+```
+
+- Order: resource middlewares in call order, then endpoint middlewares in call order. An endpoint
+  cannot remove a resource middleware.
+- `Err(..)` stops the request with that error. `Err(Halt::respond(..))` answers directly.
+- `ctx.db` in a middleware is the pool, never the transaction.
+- `extension::<T>()` returns `None` when no middleware on this route stored a `T`. Handle the
+  `None`; do not assume the middleware is attached. Use your own types (not `String`) as keys.
+- Compare secrets with a constant-time comparison (golden `middlewares::constant_time_eq`), not `==`.
+- Middlewares show up in `--explain` as `▸ middleware <path::to::fn>`.
 
 ---
 
@@ -476,6 +525,9 @@ let app = my_api::build(AppConfig::default(), db, state)?;
 let client = app.test_client();      // in-process, no port
 let r = client.post("/api/v1/users", json!({ "email": "a@b.co", "name": "Ada" })).await;
 assert_eq!(r.status, 201);           // r.body: Value, r.text, r.headers, r.steps() (needs steps_header)
+
+let admin = client.with_header("authorization", "Bearer test-token");   // a client that always sends it
+assert_eq!(admin.delete("/api/v1/users/1").await.status, 204);
 ```
 
 - Run every integration test on both SQLite and Postgres. `golden/tests/common/mod.rs` has the
@@ -490,14 +542,13 @@ These are planned but not built:
 - **Query language:** `sort_by`, `fields`, `filter`/`q`, `include`/`with`.
 - **Endpoints:** `patch`, `list_all`, `force_delete`, `search`, `upsert`, `custom(..)` endpoints
   and routes.
-- **Resource features:** `soft_delete`, `.under(Parent)`, `middleware`, `View`/hidden fields,
+- **Resource features:** `soft_delete`, `.under(Parent)`, `View`/hidden fields,
   `check_references`. For now a `before_insert` hook does the reference check (see
   `golden/src/v1/hooks/posts.rs`).
 - **Other:** i18n/`Content-Language`, OpenAPI, cache, rate limit, `ctx.db.raw(..)`,
-  `rex new` and `rex relations suggest`.
+  `App::layer`, `rex new` and `rex relations suggest`.
 
-There is no auth middleware yet. Until there is, protect routes outside Rex, for example with an
-axum layer on `app.router()`.
+Rex has no built-in auth. Write a middleware (section 7.7).
 
 ## 14. Common mistakes
 
@@ -509,6 +560,8 @@ axum layer on `app.router()`.
 | closure without a type: `.before_insert_hook(\|ctx\| ..)` | `type annotations needed` | write a named `async fn` |
 | `.transaction()` not found | trait not in scope | `use rex::prelude::*;` |
 | `ctx.state.mailr` | compile error: no field | use the `AppState` field name |
+| `ctx.req.extension::<AuthUser>().unwrap()` | a 500 (panic) when the middleware is not on the route; rule 6 forbids `unwrap` | `.ok_or_else(\|\| ApiError::unauthorized(..))?` |
+| `token == expected` for a secret | timing leak | constant-time comparison |
 | mail in `after_insert_event` | sent even when the request rolls back | `after_commit_event` |
 | rule on a non-fillable column | `REX-E011` at startup | add it to fillable or drop the rule |
 | editing `src/schema/*` | overwritten, or `rex schema check` fails | change the migration, then `rex schema pull` |

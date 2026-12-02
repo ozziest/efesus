@@ -5,7 +5,7 @@ use rex::prelude::*;
 use super::hooks;
 use crate::app::Resource;
 use crate::schema::users::{self, CREATED_AT, UPDATED_AT};
-use crate::{forms, presets};
+use crate::{forms, middlewares, presets};
 
 pub fn resource() -> Resource {
     Resource::new("users", &users::TABLE)
@@ -20,5 +20,9 @@ pub fn resource() -> Resource {
         .add(presets::standard_list())
         .add(show())
         .add(update().form(forms::user_update()).touch(UPDATED_AT))
-        .add(presets::transactional(delete()).before_delete_hook(hooks::users::refuse_if_user_has_posts))
+        .add(
+            presets::transactional(delete())
+                .middleware(middlewares::require_admin)
+                .before_delete_hook(hooks::users::refuse_if_user_has_posts),
+        )
 }

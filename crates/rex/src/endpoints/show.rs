@@ -4,7 +4,7 @@ use crate::hooks::{Event, Hook, Slot};
 
 /// `GET /{path}/{id}` → `200` + the row. Flow: `rex::handlers::show`.
 pub struct Show<S> {
-    pub(crate) common: EndpointCommon<ShowResult<S>>,
+    pub(crate) common: EndpointCommon<S, ShowResult<S>>,
     pub(crate) before_query: Slot<ShowQuery<S>>,
     pub(crate) after_query: Slot<ShowResult<S>>,
 }
@@ -43,9 +43,10 @@ impl<S: Send + Sync + 'static> Show<S> {
 }
 
 impl<S: Send + Sync + 'static> Endpoint for Show<S> {
+    type State = S;
     type Final = ShowResult<S>;
 
-    fn common_mut(&mut self) -> &mut EndpointCommon<ShowResult<S>> {
+    fn common_mut(&mut self) -> &mut EndpointCommon<S, ShowResult<S>> {
         &mut self.common
     }
 }

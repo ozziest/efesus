@@ -7,7 +7,7 @@ use crate::schema::Column;
 
 /// `POST /{path}` → `201` + the created row. Flow: `rex::handlers::insert`.
 pub struct Insert<S> {
-    pub(crate) common: EndpointCommon<AfterInsert<S>>,
+    pub(crate) common: EndpointCommon<S, AfterInsert<S>>,
     pub(crate) form: Form,
     pub(crate) timestamps: Option<(Column, Column)>,
     pub(crate) before_insert: Slot<BeforeInsert<S>>,
@@ -77,9 +77,10 @@ impl<S: Send + Sync + 'static> Insert<S> {
 }
 
 impl<S: Send + Sync + 'static> Endpoint for Insert<S> {
+    type State = S;
     type Final = AfterInsert<S>;
 
-    fn common_mut(&mut self) -> &mut EndpointCommon<AfterInsert<S>> {
+    fn common_mut(&mut self) -> &mut EndpointCommon<S, AfterInsert<S>> {
         &mut self.common
     }
 }

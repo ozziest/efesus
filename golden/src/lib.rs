@@ -5,6 +5,7 @@
 pub mod app;
 pub mod forms;
 pub mod mailer;
+pub mod middlewares;
 pub mod migrate;
 pub mod presets;
 pub mod rules;
