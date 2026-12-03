@@ -1,10 +1,10 @@
 +++
 title = "Installation"
-description = "Install the efesus command from a checkout of the repository and create a project that compiles."
+description = "Install the efesus command from crates.io and create a project that compiles."
 +++
 
-Efesus is not published on crates.io yet, so you install it from a checkout of the repository.
-New projects depend on that checkout through a path dependency.
+Efesus is on crates.io: the framework is the `efesus` crate, and the `efesus` command comes from
+the `efesus-cli` crate.
 
 ## Requirements
 
@@ -15,15 +15,11 @@ Efesus runs on SQLite and PostgreSQL. MySQL is planned.
 
 ## Install the command
 
-Clone the repository and install the `efesus` command from it:
-
 ```shell
-git clone <repository-url> efesus
-cd efesus
-cargo install --path crates/efesus-cli
+cargo install efesus-cli
 ```
 
-This puts the `efesus` binary in `~/.cargo/bin`. Keep the checkout: new projects point at it.
+This puts the `efesus` binary in `~/.cargo/bin`.
 
 ## Create a project
 
@@ -44,8 +40,8 @@ next:
   cargo run
 ```
 
-The skeleton depends on the checkout the command was installed from. If you move the checkout,
-pass its new location:
+The skeleton depends on `efesus` from crates.io, at the same version as the command. To work
+against a local checkout of Efesus instead, pass its path:
 
 ```shell
 efesus new my-api --efesus-path /path/to/efesus/crates/efesus

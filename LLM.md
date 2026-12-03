@@ -74,8 +74,8 @@ cargo test                                 # each integration test runs on SQLit
 `efesus` (crate `efesus-cli`):
 
 - `efesus new <name> [--efesus-path <path>]` writes a project skeleton that compiles, in the layout
-  above, with a copy of this guide. Efesus is not on crates.io yet, so the skeleton depends on a local
-  checkout. It refuses to write into a non-empty directory.
+  above, with a copy of this guide. The skeleton depends on `efesus` from crates.io;
+  `--efesus-path` points it at a local checkout instead. It refuses to write into a non-empty directory.
 - `efesus schema pull` writes `src/schema`.
 - `efesus schema check` exits 1 on drift (for CI).
 - `efesus relations suggest` prints `Relation` drafts from the database's foreign keys. It writes
@@ -1031,7 +1031,6 @@ These are planned but not built:
   - a shared (Redis) rate limit store
   - raw SQL (`ctx.db.raw(..)`)
   - MySQL
-  - a published crate (use `efesus new --efesus-path`)
 
 Efesus has no built-in auth. Write a middleware (section 7.7).
 

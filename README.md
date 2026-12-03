@@ -110,8 +110,8 @@ Efesus is **not ready for production**. In plain terms:
 - **Features are missing.** There is no built-in authentication (you write it as a middleware),
   no cache, no search and no `upsert`. See the roadmap below.
 - **The API will change.** Names and signatures may break between versions with no migration path.
-- **It is not published** to crates.io, has no versioned releases, and has had no security audit or
-  performance benchmarks.
+- **It is a 0.0.x release** on crates.io. It has had no security audit or performance
+  benchmarks.
 - **It runs on SQLite and PostgreSQL only.** MySQL is planned.
 
 The core is tested: every integration test runs against both SQLite and PostgreSQL. Use Efesus to
@@ -125,7 +125,7 @@ explore, prototype and give feedback, but don't run anything important on it yet
 | **1. Core CRUD** | `insert`, `paginate`, `list_all`, `show`, `update`, `patch`, `delete`, `force_delete`; forms, fillable, validation, timestamps, soft delete, nested resources, transactions, hooks, events, middleware, typed state, views | ✅ Done |
 | **2. Query language** | `fields`, `sort`, `per_page`, `q` filters (every operator, related filters, AND/OR), `trashed`, includes (`with`), `check_references` | ✅ Done |
 | **3. Ecosystem** | i18n, OpenAPI and a docs UI, rate limits, custom routes, test helpers, `x-efesus-steps`, `LLM.md`, file uploads, `efesus new`, `efesus relations suggest` | 🟡 Done, except a shared (Redis) rate limit store and raw SQL (`ctx.db.raw`) |
-| **4. Advanced** | Cache, search, `upsert`, MySQL, a published crate | ⏳ Planned |
+| **4. Advanced** | Cache, search, `upsert`, MySQL | ⏳ Planned |
 
 At the end of every phase, the golden project is updated. Code samples on the documentation
 website come from the golden project, so they compile with it.

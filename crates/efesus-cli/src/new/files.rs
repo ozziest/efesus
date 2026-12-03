@@ -1,14 +1,14 @@
 use std::path::Path;
 
 /// `(relative path, content)` of every file of a new project.
-pub(super) fn all(name: &str, crate_name: &str, efesus_path: &Path) -> Vec<(&'static str, String)> {
+pub(super) fn all(name: &str, crate_name: &str, efesus_path: Option<&Path>) -> Vec<(&'static str, String)> {
     let empty_schema = crate::codegen::generate(&[]).ok().and_then(|files| files.into_iter().next()).map(|(_, c)| c);
     vec![
         ("Cargo.toml", cargo_toml(name, efesus_path)),
         ("efesus.toml", EFESUS_TOML.to_string()),
         (".env.example", ENV_EXAMPLE.to_string()),
         (".gitignore", GITIGNORE.to_string()),
-        ("LLM.md", include_str!("../../../../LLM.md").to_string()),
+        ("LLM.md", include_str!("../../LLM.md").to_string()),
         ("src/main.rs", MAIN_RS.replace("{crate}", crate_name)),
         ("src/lib.rs", LIB_RS.to_string()),
         ("src/app.rs", APP_RS.to_string()),
@@ -18,8 +18,14 @@ pub(super) fn all(name: &str, crate_name: &str, efesus_path: &Path) -> Vec<(&'st
     ]
 }
 
-fn cargo_toml(name: &str, efesus_path: &Path) -> String {
-    let path = efesus_path.display().to_string().replace('\\', "/");
+fn cargo_toml(name: &str, efesus_path: Option<&Path>) -> String {
+    let efesus = match efesus_path {
+        Some(path) => format!(
+            "# A local checkout of Efesus.\nefesus = {{ path = \"{}\" }}",
+            path.display().to_string().replace('\\', "/")
+        ),
+        None => format!("efesus = \"{}\"", env!("CARGO_PKG_VERSION")),
+    };
     format!(
         r#"[package]
 name = "{name}"
@@ -28,8 +34,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-# Efesus is not on crates.io yet: this points at a local checkout.
-efesus = {{ path = "{path}" }}
+{efesus}
 dotenvy = "0.15"
 tokio = {{ version = "1", features = ["rt-multi-thread"] }}
 "#

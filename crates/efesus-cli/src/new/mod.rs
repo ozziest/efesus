@@ -5,8 +5,9 @@ mod files;
 use std::path::{Path, PathBuf};
 
 /// Writes the skeleton into `dir/<name>`. Refuses an existing non-empty directory.
-/// `efesus_path` is the `efesus` crate to depend on (Efesus is not published yet).
-pub fn create(dir: &Path, name: &str, efesus_path: &Path) -> Result<PathBuf, String> {
+/// The project depends on `efesus` from crates.io, at this CLI's version, or on the local
+/// `efesus` crate at `efesus_path`.
+pub fn create(dir: &Path, name: &str, efesus_path: Option<&Path>) -> Result<PathBuf, String> {
     let valid = !name.is_empty()
         && name.chars().next().is_some_and(|c| c.is_ascii_lowercase())
         && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
