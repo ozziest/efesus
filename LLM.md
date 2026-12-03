@@ -1085,7 +1085,10 @@ client.patch(path, json!({..})).await;                                   // get,
 client.send_form(Method::POST, "/api/v1/users", "name=Ada&age=36").await;   // urlencoded body
 ```
 
-- Run every integration test on both SQLite and Postgres. `golden/tests/common/mod.rs` has the
+- Keep the integration tests in one test binary: `tests/integration/main.rs` declares every test
+  file as a module (`mod users;`). Each top-level `tests/*.rs` file is a binary of its own that
+  links the whole app again, which costs build time and disk.
+- Run every integration test on both SQLite and Postgres. `golden/tests/integration/common/mod.rs` has the
   pattern: a fresh schema per test, with `EFESUS_TEST_POSTGRES_URL` and `EFESUS_SKIP_POSTGRES=1`.
 - Events run on their own tasks, so poll for their effects (see `eventually`).
 - `efesus::serde_json::json!` is re-exported, so you need no separate `serde_json` dependency.
