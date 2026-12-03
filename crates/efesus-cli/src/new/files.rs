@@ -108,6 +108,16 @@ pub type App = efesus::App<AppState>;
 pub type Version = efesus::Version<AppState>;
 pub type Resource = efesus::Resource<AppState>;
 
+// Endpoint builders: the return types of endpoint functions (`pub fn endpoint() -> Insert`).
+pub type Insert = efesus::Insert<AppState>;
+pub type Paginate = efesus::Paginate<AppState>;
+pub type ListAll = efesus::ListAll<AppState>;
+pub type Show = efesus::Show<AppState>;
+pub type Update = efesus::Update<AppState>;
+pub type Patch = efesus::Patch<AppState>;
+pub type Delete = efesus::Delete<AppState>;
+pub type ForceDelete = efesus::ForceDelete<AppState>;
+
 pub type RequestCtx = efesus::RequestCtx<AppState>;
 pub type BeforeInsert = efesus::BeforeInsert<AppState>;
 pub type AfterInsert = efesus::AfterInsert<AppState>;
@@ -124,10 +134,19 @@ pub type BeforeDelete = efesus::BeforeDelete<AppState>;
 pub type AfterDelete = efesus::AfterDelete<AppState>;
 "#;
 
-const V1_RS: &str = r#"//! API version 1: `/api/v1/..`. Add a resource per table:
+const V1_RS: &str = r#"//! API version 1: `/api/v1/..`. Add a resource per table. A resource is a folder, and every
+//! endpoint is its own file (LLM.md, section 6):
 //!
 //! ```ignore
-//! mod users;   // src/v1/users.rs: pub fn resource() -> Resource { Resource::new("users", &users::TABLE).add(..) }
+//! // src/v1/users/mod.rs: the table of contents
+//! mod insert;     // src/v1/users/insert.rs: pub fn endpoint() -> Insert { insert().form(..) }
+//! mod paginate;   // src/v1/users/paginate.rs: pub fn endpoint() -> Paginate { paginate() }
+//! pub fn resource() -> Resource {
+//!     Resource::new("users", &users::TABLE).add(insert::endpoint()).add(paginate::endpoint())
+//! }
+//!
+//! // here
+//! mod users;
 //! Version::new("v1").resource(users::resource())
 //! ```
 //! See LLM.md for the whole API.
