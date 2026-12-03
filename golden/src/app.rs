@@ -35,6 +35,7 @@ pub type Show = efesus::Show<AppState>;
 pub type Update = efesus::Update<AppState>;
 pub type Patch = efesus::Patch<AppState>;
 pub type Delete = efesus::Delete<AppState>;
+pub type ForceDelete = efesus::ForceDelete<AppState>;
 
 // Middleware context, then hook contexts (one per slot).
 pub type RequestCtx = efesus::RequestCtx<AppState>;

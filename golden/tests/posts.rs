@@ -152,3 +152,45 @@ async fn tags_are_a_one_line_crud() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn post_writes_refuse_unknown_keys() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        let r = env
+            .client
+            .post("/api/v1/posts", json!({ "user_id": ada, "title": "Hello", "body": "x", "views": 9 }))
+            .await;
+        assert_eq!(r.status, 400, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["errors"]["views"][0], "The views field is not allowed.");
+
+        let post = env.client.post("/api/v1/posts", json!({ "user_id": ada, "title": "Hello", "body": "x" })).await;
+        let path = format!("/api/v1/posts/{}", post.body["id"]);
+        let r = env.client.patch(&path, json!({ "user_id": 7 })).await;
+        assert_eq!(r.status, 400, "[{}] PATCH cannot move a post to another author: {}", env.backend, r.text);
+
+        let r = env.client.patch(&path, json!({ "title": "Hello again" })).await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!(
+            (&r.body["title"], &r.body["body"]),
+            (&json!("Hello again"), &json!("x")),
+            "only the sent field changes"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_list_can_bring_authors() {
+    each_backend(|env| async move {
+        let ada = author(&env).await;
+        let body = json!({ "user_id": ada, "title": "Hello", "body": "...", "published": true });
+        assert_eq!(env.client.post("/api/v1/posts", body).await.status, 201);
+
+        let r = env.client.get("/api/v1/posts?with=author").await;
+        assert_eq!(r.status, 200, "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["data"][0]["author"]["display_name"], "Author", "[{}] {}", env.backend, r.text);
+        assert_eq!(r.body["data"][0]["author"].get("email"), None, "the include uses the public view");
+    })
+    .await;
+}

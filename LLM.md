@@ -51,9 +51,18 @@ my-api/
     ├── health.rs               # a custom route handler (GET /health)
     └── v1/
         ├── mod.rs              # pub fn version() -> Version
-        ├── users.rs            # pub fn resource() -> Resource
-        ├── user_posts.rs       # a nested resource: /users/{user_id}/posts
-        └── hooks/users.rs      # business logic
+        ├── users/              # one resource = one folder
+        │   ├── mod.rs          # pub fn resource() -> Resource: only the table of contents
+        │   ├── insert.rs       # pub fn endpoint() -> Insert: one endpoint per file
+        │   ├── paginate.rs     # pub fn endpoint() -> Paginate
+        │   └── ...             # show.rs, update.rs, patch.rs, delete.rs
+        ├── posts/
+        │   ├── mod.rs
+        │   ├── shared.rs       # what several endpoints of posts share (section 6)
+        │   └── ...             # one file per endpoint
+        ├── user_posts/         # a nested resource: /users/{user_id}/posts
+        ├── tags.rs             # a resource made only by a preset stays one file
+        └── hooks/users.rs      # business logic (shared by resources, so outside them)
 ```
 
 File names mean nothing to Efesus. Files are connected only through `mod` and function calls.
@@ -266,31 +275,66 @@ does.
 
 ## 6. Resources and endpoints
 
+**Layout rule: a resource is a folder, and every endpoint is its own file.** `mod.rs` holds only
+the resource-wide settings and one `.add(..)` line per endpoint, so it reads as a table of
+contents. Never write a resource as one long chain of `.add(insert()...)` blocks.
+
+- Name each endpoint file after its constructor (`insert.rs`, `paginate.rs`, `show.rs`,
+  `update.rs`, `patch.rs`, `delete.rs`, `force_delete.rs`, `list_all.rs`) and its function
+  `endpoint()`. Do not name the function `insert()`: it would hide the prelude's `insert()`, and
+  calling `insert()` inside it would call itself.
+- Settings or values that several endpoints of one resource share go in `shared.rs` in the same
+  folder, as plain functions: `shared::write(..)` for the write endpoints (`WriteEndpoint`, 6.1),
+  `shared::author()` for an `Include`, a `Filters` value. Long values used by one endpoint (a
+  `Filters`) go in a private function of that endpoint's file.
+- Hooks stay in `src/v1/hooks/`, because several resources use them (golden `user_posts` uses
+  `hooks::posts`). Endpoint files import them with `use crate::v1::hooks;`.
+- A resource made entirely by a preset (`presets::crud(..)`) stays a single file.
+
 ```rust
-// src/v1/users.rs
-use efesus::prelude::*;
-use super::hooks;
+// src/v1/users/mod.rs
+mod delete;
+mod insert;
+mod paginate;
+mod patch;
+mod show;
+mod update;
+
 use crate::app::Resource;
-use crate::schema::users::{self, CREATED_AT, UPDATED_AT};
-use crate::{forms, middlewares, presets};
+use crate::schema::users;
 
 pub fn resource() -> Resource {
-    Resource::new("users", &users::TABLE)                 // path segment, table
-        .add(insert()
-            .transaction()
-            .form(forms::new_user())
-            .timestamps(CREATED_AT, UPDATED_AT)
-            .before_insert_hook(hooks::users::normalize_email)
-            .before_insert_hook(hooks::users::email_must_be_unique)
-            .after_commit_event(hooks::users::send_welcome_email))
-        .add(presets::standard_list())
-        .add(show())
-        .add(update().form(forms::user_update()).touch(UPDATED_AT))
-        .add(patch().form(forms::user_update()).touch(UPDATED_AT))
-        .add(delete()
-            .transaction()
-            .middleware(middlewares::require_admin)        // 401 before anything else runs
-            .before_delete_hook(hooks::users::refuse_if_user_has_posts))
+    Resource::new("users", &users::TABLE)          // path segment, table
+        .add(insert::endpoint()) // POST   /users
+        .add(paginate::endpoint()) // GET    /users
+        .add(show::endpoint()) // GET    /users/{id}
+        .add(update::endpoint()) // PUT    /users/{id}
+        .add(patch::endpoint()) // PATCH  /users/{id}
+        .add(delete::endpoint()) // DELETE /users/{id}
+}
+
+// src/v1/users/insert.rs
+use efesus::prelude::*;
+use crate::app::Insert;
+use crate::v1::hooks;
+use crate::schema::users::{CREATED_AT, UPDATED_AT};
+use crate::{forms, middlewares, presets};
+
+pub fn endpoint() -> Insert {
+    presets::transactional(insert())
+        .middleware(middlewares::signup_limit())
+        .form(forms::new_user())
+        .timestamps(CREATED_AT, UPDATED_AT)
+        .before_insert_hook(hooks::users::normalize_email)
+        .before_insert_hook(hooks::users::email_must_be_unique)
+        .after_commit_event(hooks::users::send_welcome_email)
+}
+
+// src/v1/users/delete.rs
+pub fn endpoint() -> Delete {
+    presets::transactional(delete())
+        .middleware(middlewares::admin())               // 401 before anything else runs
+        .before_delete_hook(hooks::users::refuse_if_user_has_posts)
 }
 
 // src/v1/mod.rs
@@ -298,6 +342,10 @@ pub fn version() -> Version {
     Version::new("v1").resource(users::resource()).resource(posts::resource())
 }
 ```
+
+`src/app.rs` has a type alias for every builder (`Insert`, `Paginate`, `ListAll`, `Show`,
+`Update`, `Patch`, `Delete`, `ForceDelete`), so endpoint functions name their return type
+without generics.
 
 | Constructor | Route | Success |
 |---|---|---|
@@ -452,7 +500,7 @@ Resource::new("posts", &posts::TABLE)
 ### 6.4 Nested resources: `.under(Parent)`
 
 ```rust
-// src/v1/user_posts.rs → /api/v1/users/{user_id}/posts and /api/v1/users/{user_id}/posts/{id}
+// src/v1/user_posts/mod.rs → /api/v1/users/{user_id}/posts and /api/v1/users/{user_id}/posts/{id}
 Resource::new("posts", &posts::TABLE)
     .under(Parent::new("users", users::ID).param("user_id").link(posts::USER_ID))
     .add(insert().form(forms::user_post()))        // user_post() does NOT have user_id
@@ -1065,6 +1113,9 @@ Efesus has no built-in auth. Write a middleware (section 7.7).
 | a hook that returns `TaskResult`, or an event that returns `HookResult` | compile error | hooks return `HookResult<C>`, events return `TaskResult` |
 | closure without a type: `.before_insert_hook(\|ctx\| ..)` | `type annotations needed` | write a named `async fn` |
 | `.transaction()` not found | trait not in scope | `use efesus::prelude::*;` |
+| `.form(..)` not found in a generic function | `E: Endpoint` has no body methods | take `E: WriteEndpoint` |
+| a whole resource as one long `.add(insert()...)` chain | unreadable; every change touches the same block | one file per endpoint, `mod.rs` as the table of contents (section 6) |
+| `pub fn insert() -> Insert { insert()... }` in `insert.rs` | the function calls itself | name it `endpoint()` |
 | `ctx.state.mailr` | compile error: no field | use the `AppState` field name |
 | `ctx.req.extension::<AuthUser>().unwrap()` | a 500 (panic) when the middleware is not on the route; rule 6 forbids `unwrap` | `.ok_or_else(\|\| ApiError::unauthorized(..))?` |
 | `token == expected` for a secret | timing leak | constant-time comparison |

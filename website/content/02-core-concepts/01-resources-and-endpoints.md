@@ -8,7 +8,7 @@ resource. Nothing is added for you: a route exists only if a line of your code a
 
 ## Declaring a resource
 
-```rust golden=src/v1/users.rs#users_resource
+```rust golden=src/v1/users/mod.rs#users_resource
 ```
 
 `Resource::new("users", &users::TABLE)` takes the path segment and the table. The path is used
@@ -19,6 +19,29 @@ Resources belong to a version, and the version sets the URL prefix:
 
 ```rust golden=src/v1/mod.rs#version
 ```
+
+## One file per endpoint
+
+A resource is a folder. Its `mod.rs` holds only the settings every endpoint shares and one
+`.add(..)` line per endpoint, so you can read the whole API of a table at a glance. Each endpoint
+is a function in its own file, named after its constructor:
+
+```text
+src/v1/users/
+├── mod.rs        resource(): the table of contents
+├── insert.rs     pub fn endpoint() -> Insert
+├── paginate.rs   pub fn endpoint() -> Paginate
+├── show.rs
+├── update.rs
+├── patch.rs
+└── delete.rs
+```
+
+```rust golden=src/v1/users/insert.rs#users_insert
+```
+
+A change to one endpoint touches one small file, so a reviewer sees only that endpoint in the
+diff. A resource made entirely by a [preset](#presets), like `tags`, can stay a single file.
 
 ## Endpoint types
 
@@ -50,6 +73,8 @@ not compile: there is no `.timestamps(..)` on `delete()`.
 | `.fillable([..])` | The only columns a client may send | insert, update, patch |
 | `.validate(rules)` | Validation rules for the sent fields | insert, update, patch |
 | `.form(form)` | Fillable columns and rules in one value | insert, update, patch |
+| `.reject_unknown()` | A body key that is not fillable is a `400` instead of being dropped | insert, update, patch |
+| `.check_references([relation])` | A foreign key the client sends must point at an existing row | insert, update, patch |
 | `.timestamps(created, updated)` | Fills both columns on insert | insert |
 | `.touch(updated)` | Sets the column on every write | update, patch |
 | `.per_page(PerPage { .. })` | Default and allowed page sizes | paginate |
@@ -80,6 +105,27 @@ Because scalar methods replace, a preset can be overridden where it is used:
 > [!IMPORTANT] Rule
 > Presets belong to your project, not to Efesus. A reviewer can open the function and see
 > exactly what it configures.
+
+### Settings the write endpoints share
+
+The methods that read the request body (`fillable`, `validate`, `form`, `reject_unknown` and
+`check_references`) come from the `WriteEndpoint` trait, which only `insert()`, `update()` and
+`patch()` have. A function that takes any `WriteEndpoint` configures all three, so a resource can
+keep what its writes share in one place:
+
+```rust golden=src/v1/posts/shared.rs#posts_shared_write
+```
+
+```rust
+// src/v1/posts/patch.rs
+pub fn endpoint() -> Patch {
+    shared::write(patch()).form(forms::post_update()).touch(UPDATED_AT)
+}
+```
+
+Passing a read endpoint, such as `shared::write(paginate())`, does not compile.
+`reject_unknown` is one-way: a later `.form(..)` does not turn it off, so the order of the calls
+does not matter.
 
 ## Resource-wide settings
 

@@ -1029,6 +1029,24 @@
                 }
               }
             }
+          },
+          {
+            "name": "with",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated related rows to add, each once.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "author"
+                ]
+              },
+              "uniqueItems": true
+            },
+            "style": "form",
+            "explode": false
           }
         ],
         "responses": {
@@ -1068,7 +1086,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/posts.partial"
+                        "$ref": "#/components/schemas/posts.with_author.partial"
                       }
                     },
                     "pagination": {
@@ -1376,6 +1394,153 @@
         },
         "summary": "Update a posts item",
         "description": "Writes only the sent fillable fields. The rules check the sent fields.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404)."
+      },
+      "patch": {
+        "operationId": "v1.posts.patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "description": "The language of messages, from: en, tr (default en). Sent back as `Content-Language`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "A bad request (`error`), or validation errors: every failing field with its messages (`errors`).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrors"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body (or one uploaded file) is too large.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The updated item.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/posts"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The item is not found.",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error (details are only in the server log).",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the messages in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/v1.posts.patch.body"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/v1.posts.patch.body"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/v1.posts.patch.body"
+              }
+            }
+          }
+        },
+        "summary": "Patch a posts item",
+        "description": "Writes only the sent fillable fields. The rules check the stored item with the sent fields on top, so `required` fields need not be sent again.\n\n`updated_at` is set to the current time.\n\nA soft-deleted item is not found (404)."
       },
       "delete": {
         "operationId": "v1.posts.delete",
@@ -2988,9 +3153,10 @@
           "body",
           "user_id"
         ],
-        "description": "Keys that are not fillable are dropped."
+        "additionalProperties": false,
+        "description": "Keys that are not fillable are refused (400)."
       },
-      "posts.partial": {
+      "posts.with_author.partial": {
         "type": "object",
         "properties": {
           "id": {
@@ -3031,6 +3197,17 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/users.without_email.add_display_name.partial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when `with` asks for `author`."
           }
         },
         "additionalProperties": false
@@ -3167,7 +3344,29 @@
           "title",
           "body"
         ],
-        "description": "Keys that are not fillable are dropped."
+        "additionalProperties": false,
+        "description": "Keys that are not fillable are refused (400)."
+      },
+      "v1.posts.patch.body": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "type": "string",
+            "minLength": 3,
+            "description": "Rules: required, min(3), max(200)."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rules: required."
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Keys that are not fillable are refused (400)."
       },
       "v1.users.posts.insert.body": {
         "type": "object",

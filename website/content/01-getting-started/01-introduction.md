@@ -32,13 +32,19 @@ Efesus does not hide anything:
 
 ## A resource
 
-This is the `users` resource of the golden project, the reference app in the repository:
+This is the `users` resource of the golden project, the reference app in the repository. Its
+`mod.rs` is a table of contents, with one line per endpoint:
 
-```rust golden=src/v1/users.rs#users_resource
+```rust golden=src/v1/users/mod.rs#users_resource
 ```
 
 It adds six endpoints under `/api/v1/users`: create, a paginated list, show, update, patch and
-delete. The declaration says _what_ the API offers. The business rules, like "an email must be
+delete. Each one lives in its own file. This is `insert.rs`, the sign-up endpoint:
+
+```rust golden=src/v1/users/insert.rs#users_insert
+```
+
+The declaration says _what_ the API offers. The business rules, like "an email must be
 unique", live in [hooks](../03-business-logic/01-hooks-and-events.md), which are plain async
 functions.
 
