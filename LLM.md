@@ -321,11 +321,11 @@ An id that does not match the key type returns `400 {"error":"Unacceptable param
 | `.transaction()` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.middleware(f)` (trait `Endpoint`, appends) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `.after_commit_event(f)` (trait `Endpoint`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `.fillable([..])` (appends) | ✔ | | | | ✔ | ✔ | | |
-| `.validate(Rules)` (replaces) | ✔ | | | | ✔ | ✔ | | |
-| `.form(Form)` (replaces fillable + rules) | ✔ | | | | ✔ | ✔ | | |
-| `.reject_unknown()` (unknown body keys → 400) | ✔ | | | | ✔ | ✔ | | |
-| `.check_references([Relation])` (appends) | ✔ | | | | ✔ | ✔ | | |
+| `.fillable([..])` (trait `WriteEndpoint`, appends) | ✔ | | | | ✔ | ✔ | | |
+| `.validate(Rules)` (trait `WriteEndpoint`, replaces) | ✔ | | | | ✔ | ✔ | | |
+| `.form(Form)` (trait `WriteEndpoint`, replaces fillable + rules) | ✔ | | | | ✔ | ✔ | | |
+| `.reject_unknown()` (trait `WriteEndpoint`; unknown body keys → 400; stays on after `.form(..)`) | ✔ | | | | ✔ | ✔ | | |
+| `.check_references([Relation])` (trait `WriteEndpoint`, appends) | ✔ | | | | ✔ | ✔ | | |
 | `.timestamps(created, updated)` | ✔ | | | | | | | |
 | `.touch(updated)` | | | | | ✔ | ✔ | | |
 | `.view(View)` (replaces) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | |
@@ -360,7 +360,29 @@ pub fn resource() -> Resource { presets::crud("tags", &tags::TABLE, forms::tag()
 Presets belong to your project, not to Efesus. Read the preset's body to see what it does.
 
 `.transaction()`, `.middleware()` and `.after_commit_event()` come from the `efesus::Endpoint`
-trait, which is in `efesus::prelude`.
+trait. `.fillable()`, `.validate()`, `.form()`, `.reject_unknown()` and `.check_references()` come
+from the `efesus::WriteEndpoint` trait, which only `insert`, `update` and `patch` have. Both are in
+`efesus::prelude`. A function that takes `E: WriteEndpoint` configures all three write endpoints;
+passing a read endpoint to it does not compile:
+
+```rust
+// src/v1/posts/shared.rs: the settings every write endpoint of posts shares
+pub fn admin_write<E: WriteEndpoint<State = AppState>>(endpoint: E) -> E {
+    endpoint
+        .middleware(middlewares::admin())
+        .transaction()
+        .form(forms::post())
+        .check_references([POST_AUTHOR])
+}
+
+// src/v1/posts/patch.rs
+pub fn endpoint() -> Patch {
+    shared::admin_write(patch()).touch(UPDATED_AT).before_patch_hook(hooks::posts::changed_slug_must_be_unique)
+}
+```
+
+`.reject_unknown()` is one-way: once on, a later `.form(..)` keeps it on, so call order does not
+matter. Prefer putting it in the `Form` itself (`Form::new().fillable(..).reject_unknown()`).
 
 Resource-level settings apply to every endpoint of the resource, and endpoints cannot override
 them:

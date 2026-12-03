@@ -1,8 +1,7 @@
-use super::{Endpoint, EndpointCommon};
+use super::{Endpoint, EndpointCommon, WriteEndpoint, WriteParts};
 use crate::context::{AfterUpdate, BeforeUpdate, FoundItem, ItemQuery};
 use crate::form::Form;
 use crate::hooks::{Event, Hook, Slot};
-use crate::rules::Rules;
 use crate::schema::{Column, Relation};
 use crate::view::View;
 
@@ -37,37 +36,6 @@ impl<S: Send + Sync + 'static> Update<S> {
     /// see the raw row.
     pub fn view(mut self, view: View) -> Self {
         self.common.view = Some(view);
-        self
-    }
-
-    /// Body keys the client may set (appends).
-    pub fn fillable(mut self, columns: impl IntoIterator<Item = Column>) -> Self {
-        self.form = self.form.fillable(columns);
-        self
-    }
-
-    /// Validation rules (replaces). They run on the sent form.
-    pub fn validate(mut self, rules: Rules) -> Self {
-        self.form = self.form.validate(rules);
-        self
-    }
-
-    /// Unknown body keys are a 400 instead of being dropped (see `Form::reject_unknown`).
-    pub fn reject_unknown(mut self) -> Self {
-        self.form = self.form.reject_unknown();
-        self
-    }
-
-    /// Fillable + rules from a reusable `Form` (replaces both).
-    pub fn form(mut self, form: Form) -> Self {
-        self.form = form;
-        self
-    }
-
-    /// Checks that each `has_one` foreign key set in the form points at an existing row, after
-    /// validation: `400 { "errors": { "user_id": ["Invalid value: user_id = 404"] } }`. Appends.
-    pub fn check_references(mut self, relations: impl IntoIterator<Item = Relation>) -> Self {
-        self.references.extend(relations);
         self
     }
 
@@ -129,5 +97,11 @@ impl<S: Send + Sync + 'static> Endpoint for Update<S> {
 
     fn common_mut(&mut self) -> &mut EndpointCommon<S, AfterUpdate<S>> {
         &mut self.common
+    }
+}
+
+impl<S: Send + Sync + 'static> WriteEndpoint for Update<S> {
+    fn write_parts(&mut self) -> WriteParts<'_> {
+        WriteParts { form: &mut self.form, references: &mut self.references }
     }
 }

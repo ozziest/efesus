@@ -50,6 +50,7 @@ mod paginate;
 mod patch;
 mod show;
 mod update;
+mod write;
 
 pub use common::{Endpoint, EndpointCommon};
 pub use def::EndpointDef;
@@ -61,3 +62,4 @@ pub use paginate::{Paginate, paginate};
 pub use patch::{Patch, patch};
 pub use show::{Show, show};
 pub use update::{Update, update};
+pub use write::{WriteEndpoint, WriteParts};

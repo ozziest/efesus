@@ -9,9 +9,16 @@ use efesus::prelude::*;
 use efesus::testing::TestClient;
 use serde_json::json;
 
+/// One function for every write endpoint (`WriteEndpoint`). `.reject_unknown()` comes before
+/// `.form(..)` on purpose: the form must not turn it off.
+fn strict<E: WriteEndpoint>(endpoint: E) -> E {
+    endpoint.reject_unknown().form(Form::new().fillable([users::NAME]))
+}
+
 fn app(t: &TestDb) -> TestClient {
     let resource = Resource::new("users", &users::TABLE)
         .add(insert().fillable([users::EMAIL, users::NAME, users::AGE]))
+        .add(strict(update()))
         .add(patch().fillable([users::NAME]).reject_unknown());
     App::new(AppConfig::default(), t.db.clone(), ())
         .version(Version::new("v1").resource(resource))
@@ -72,6 +79,22 @@ async fn reject_unknown_names_every_extra_key() {
         let r = client.send_form(Method::PATCH, &path, "name=Ada+L.&is_admin=1").await;
         assert_eq!(r.body["errors"]["is_admin"][0], "The is_admin field is not allowed.", "[{}] form body", t.name);
         assert_eq!(client.patch(&path, json!({ "name": "Ada L." })).await.status, 200);
+        t
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn reject_unknown_survives_a_later_form() {
+    each_backend(ddl, |t| async move {
+        let client = app(&t);
+        let id = client.post("/api/v1/users", json!({ "email": "a@x.io", "name": "Ada" })).await.body["id"].clone();
+        let path = format!("/api/v1/users/{id}");
+
+        let r = client.put(&path, json!({ "name": "Ada L.", "is_admin": true })).await;
+        assert_eq!(r.status, 400, "[{}] {}", t.name, r.text);
+        assert_eq!(r.body["errors"], json!({ "is_admin": ["The is_admin field is not allowed."] }));
+        assert_eq!(client.put(&path, json!({ "name": "Ada L." })).await.status, 200, "[{}]", t.name);
         t
     })
     .await;
